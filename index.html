@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Eczane Sayım Pro — Canlı Kamera Barkod Okuyucu</title>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 12px;
+    }
+    .hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .hdr h1 { font-size: 1.05rem; color: #38bdf8; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-primary { background: #0284c7; color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid #64748b; color: #e2e8f0; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .status { font-size: 0.88rem; color: #cbd5e1; margin-top: 8px; }
+    .result {
+      background: #064e3b;
+      border: 1px solid #10b981;
+      color: #d1fae5;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      display: none;
+      word-break: break-all;
+    }
+    .opt-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      margin-top: 10px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <h1>📷 Canlı Barkod &amp; İTS Karekod Okuyucu</h1>
+    <button type="button" class="btn btn-outline" onclick="kapatPencere()">Kapat</button>
+  </div>
+
+  <div class="card">
+    <div id="reader"></div>
+    <div class="controls">
+      <button type="button" id="btnBaslat" class="btn btn-primary" onclick="baslat()">▶ Kamerayı Başlat</button>
+      <button type="button" id="btnFlas" class="btn btn-outline" style="display:none;" onclick="flasDegistir()">🔦 Flaş</button>
+      <button type="button" id="btnKamera" class="btn btn-outline" style="display:none;" onclick="kameraDegistir()">🔄 Kamera Değiştir</button>
+    </div>
+    <label class="opt-row">
+      <input type="checkbox" id="chkSurekli">
+      <span>Sürekli okutma modu (okutunca bu pencereyi kapatma)</span>
+    </label>
+    <div id="durum" class="status">Arka kamera başlatılıyor...</div>
+  </div>
+
+  <div id="sonuc" class="result"></div>
+
+  <script>
+    var scanner = null;
+    var aktif = false;
+    var kameralar = [];
+    var kameraIdx = 0;
+    var flasAcik = false;
+    var sonKod = '';
+    var sonZaman = 0;
+
+    function kutuphaneYukle() {
+      if (typeof Html5Qrcode !== 'undefined') return Promise.resolve(true);
+      return new Promise(function(resolve) {
+        var s = document.createElement('script');
+        s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+        s.onload = function() { resolve(typeof Html5Qrcode !== 'undefined'); };
+        s.onerror = function() { resolve(false); };
+        document.head.appendChild(s);
+      });
+    }
+
+    function gtinCikar(hamKod) {
+      if (!hamKod) return '';
+      var temiz = String(hamKod).trim().replace(/^\]d2/i, '').replace(/[\x00-\x1F\x7F\s()]/g, '');
+      if (temiz.length >= 16 && temiz.substring(0, 2) === '01') {
+        var g = temiz.substring(2, 16);
+        if (/^\d{14}$/.test(g)) return g;
+      }
+      if (/^\d{14}$/.test(temiz)) return temiz;
+      if (/^\d{13}$/.test(temiz)) return '0' + temiz;
+      return temiz;
+    }
+
+    function bip() {
+      try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {}
+      try {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        var ctx = new Ctx();
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.frequency.setValueAtTime(1150, ctx.currentTime);
+        gain.gain.setValueAtTime(0.14, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.11);
+        setTimeout(function() { try { ctx.close(); } catch (ignore) {} }, 200);
+      } catch (e) {}
+    }
+
+    async function durdur() {
+      if (scanner) {
+        try { if (aktif) await scanner.stop(); await scanner.clear(); } catch (e) {}
+        scanner = null;
+      }
+      aktif = false;
+      flasAcik = false;
+    }
+
+    async function kapatPencere() {
+      await durdur();
+      window.close();
+    }
+
+    async function baslat() {
+      await durdur();
+      var durum = document.getElementById('durum');
+      durum.textContent = 'Kamera açılıyor...';
+
+      var yuklu = await kutuphaneYukle();
+      if (!yuklu) {
+        durum.textContent = 'Barkod kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.';
+        return;
+      }
+
+      try {
+        var formatlar = [
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39
+        ];
+        scanner = new Html5Qrcode('reader', {
+          formatsToSupport: formatlar,
+          useBarCodeDetectorIfSupported: true,
+          verbose: false
+        });
+
+        var hedef = kameralar.length > 0 && kameralar[kameraIdx]
+          ? kameralar[kameraIdx].id
+          : { facingMode: 'environment' };
+
+        await scanner.start(
+          hedef,
+          {
+            fps: 15,
+            qrbox: function(w, h) {
+              var k = Math.max(190, Math.min(300, Math.floor(Math.min(w, h) * 0.74)));
+              return { width: k, height: Math.floor(k * 0.85) };
+            }
+          },
+          onOkundu,
+          function() {}
+        );
+
+        aktif = true;
+        durum.textContent = 'QR kod, İTS karekod veya barkodu çerçeveye tutun...';
+
+        try {
+          var list = await Html5Qrcode.getCameras();
+          if (list && list.length > 1) {
+            kameralar = list;
+            document.getElementById('btnKamera').style.display = 'inline-block';
+          }
+        } catch (e) {}
+
+        try {
+          var cap = scanner.getRunningTrackCapabilities ? scanner.getRunningTrackCapabilities() : null;
+          document.getElementById('btnFlas').style.display = (cap && cap.torch) ? 'inline-block' : 'none';
+        } catch (e) {}
+      } catch (err) {
+        durum.textContent = 'Kamera başlatılamadı: ' + (err && err.message ? err.message : err);
+      }
+    }
+
+    async function flasDegistir() {
+      if (!scanner || !aktif) return;
+      try {
+        var yeni = !flasAcik;
+        await scanner.applyVideoConstraints({ advanced: [{ torch: yeni }] });
+        flasAcik = yeni;
+        document.getElementById('btnFlas').textContent = flasAcik ? '🔦 Flaş Açık' : '🔦 Flaş';
+      } catch (e) {}
+    }
+
+    async function kameraDegistir() {
+      if (kameralar.length < 2) return;
+      kameraIdx = (kameraIdx + 1) % kameralar.length;
+      await baslat();
+    }
+
+    async function onOkundu(decodedText) {
+      var now = Date.now();
+      if (decodedText === sonKod && (now - sonZaman) < 2500) return;
+      sonKod = decodedText;
+      sonZaman = now;
+      bip();
+
+      var surekli = document.getElementById('chkSurekli').checked;
+      var gtin = gtinCikar(decodedText);
+      var sonuc = document.getElementById('sonuc');
+      sonuc.style.display = 'block';
+      sonuc.textContent = '✓ Okundu (GTIN: ' + gtin + ') — Sayım ekranına gönderildi!';
+
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({
+          type: 'ECZANE_BARKOD',
+          kod: decodedText,
+          surekliMod: surekli
+        }, '*');
+        if (!surekli) {
+          await durdur();
+          setTimeout(function() { window.close(); }, 250);
+        }
+      } else {
+        sonuc.textContent = '✓ Okundu: ' + decodedText + ' (GTIN: ' + gtin + '). Sayım penceresi bağlantısı yok, kod panoya kopyalandı.';
+        try { navigator.clipboard.writeText(decodedText); } catch (e) {}
+      }
+    }
+
+    window.addEventListener('beforeunload', function() { durdur(); });
+    window.addEventListener('DOMContentLoaded', baslat);
+  </script>
+</body>
+</html>
