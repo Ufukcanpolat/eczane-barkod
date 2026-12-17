@@ -3,8 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>Eczane Sayım Pro — Canlı Kamera Barkod Okuyucu</title>
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Eczane Sayım Pro — Mobil &amp; Sesli Sayım</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M26 14h12v12h12v12H38v12H26V38H14V26h12z' fill='%2338bdf8'/%3E%3C/svg%3E">
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script>
+    (function() {
+      try {
+        var iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="38" fill="#0f172a"/><path d="M78 40h36v38h38v36h-38v38H78v-38H40V78h38z" fill="#38bdf8"/></svg>';
+        var iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        var manifest = {
+          name: 'Eczane Sayım Pro — Mobil',
+          short_name: 'EczaneSayım',
+          description: 'Sesli, Kameralı ve Yapay Zekalı Eczane Stok Sayımı',
+          start_url: window.location.href.split('#')[0],
+          display: 'standalone',
+          background_color: '#0f172a',
+          theme_color: '#0f172a',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' }]
+        };
+        var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        var link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (ignore) {}
+    })();
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -14,58 +42,406 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-      padding: 14px;
-      gap: 12px;
+      padding: 12px;
+      gap: 10px;
+      max-width: 820px;
+      margin: 0 auto;
     }
-    .hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .hdr h1 { font-size: 1.05rem; color: #38bdf8; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hdr h1 { font-size: 1.02rem; color: #38bdf8; }
+    .hdr-sag { display: flex; gap: 6px; align-items: center; }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 6px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.aktif { background: #0284c7; border-color: #38bdf8; color: #fff; }
     .card {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
       padding: 12px;
     }
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
-    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .card-baslik {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .card-baslik h2 { font-size: 0.96rem; color: #e2e8f0; }
+    #reader, #tamReader { width: 100%; border-radius: 10px; overflow: hidden; background: #000; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .btn {
-      padding: 10px 14px;
+      padding: 10px 13px;
       border: none;
       border-radius: 8px;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
     }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sm { padding: 7px 10px; font-size: 0.8rem; }
     .btn-primary { background: #0284c7; color: #fff; }
     .btn-outline { background: transparent; border: 1px solid #64748b; color: #e2e8f0; }
     .btn-success { background: #16a34a; color: #fff; }
-    .status { font-size: 0.88rem; color: #cbd5e1; margin-top: 8px; }
+    .btn-warning { background: #d97706; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .status { font-size: 0.86rem; color: #cbd5e1; margin-top: 8px; line-height: 1.4; }
     .result {
       background: #064e3b;
       border: 1px solid #10b981;
       color: #d1fae5;
       border-radius: 8px;
       padding: 10px 12px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       display: none;
-      word-break: break-all;
+      word-break: break-word;
     }
+    .toast {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      max-width: 92vw;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      display: none;
+    }
+    .toast.ok { background: #065f46; border: 1px solid #10b981; color: #ecfdf5; display: block; }
+    .toast.err { background: #7f1d1d; border: 1px solid #ef4444; color: #fef2f2; display: block; }
+    .toast.info { background: #0c4a6e; border: 1px solid #38bdf8; color: #f0f9ff; display: block; }
     .opt-row {
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       margin-top: 10px;
       color: #cbd5e1;
     }
+    .hedef-kutu {
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .hedef-etiket { font-size: 0.76rem; color: #94a3b8; margin-bottom: 4px; }
+    .hedef-ad { font-size: 1.04rem; font-weight: 700; color: #f8fafc; line-height: 1.3; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 520px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr 1fr; }
+    }
+    .alan { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .alan label { font-size: 0.76rem; color: #94a3b8; font-weight: 600; }
+    .inp {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.92rem;
+    }
+    .inp:focus { outline: none; border-color: #38bdf8; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: #334155;
+      color: #e2e8f0;
+    }
+    .badge-ok { background: #065f46; color: #a7f3d0; }
+    .badge-warn { background: #78350f; color: #fde68a; }
+    .badge-info { background: #0c4a6e; color: #bae6fd; }
+    .badge-err { background: #7f1d1d; color: #fecaca; }
+    .ilerleme-dis {
+      width: 100%;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+      border: 1px solid #334155;
+    }
+    .ilerleme-ic {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #10b981);
+      transition: width 0.25s ease;
+    }
+    .liste { display: flex; flex-direction: column; gap: 6px; max-height: 310px; overflow-y: auto; }
+    .liste-item {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 9px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .liste-item.secili { border-color: #38bdf8; background: #0c233a; }
+    .liste-item.sayildi { border-left: 3px solid #10b981; }
+    .ses-canli {
+      background: #0f172a;
+      border: 1px dashed #38bdf8;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      color: #bae6fd;
+      margin-top: 8px;
+      min-height: 34px;
+    }
+    .toplam-kutu {
+      background: #064e3b;
+      border: 1px solid #10b981;
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0;
+      font-weight: 700;
+      color: #ecfdf5;
+    }
+    .filtre-bar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .d-none { display: none !important; }
   </style>
 </head>
 <body>
+  <div id="tamToast" class="toast"></div>
+
   <div class="hdr">
-    <h1>📷 Canlı Barkod &amp; İTS Karekod Okuyucu</h1>
-    <button type="button" class="btn btn-outline" onclick="kapatPencere()">Kapat</button>
+    <h1 id="ustBaslik">📱 Eczane Sayım Pro</h1>
+    <div class="hdr-sag">
+      <button type="button" id="btnTamBaglantiToggle" class="btn btn-sm btn-outline d-none" onclick="TAM.baglantiPanelAc()">⚙️ Bağlantı</button>
+      <button type="button" id="btnTamCikis" class="btn btn-sm btn-outline d-none" onclick="TAM.cikisYap()">Çıkış</button>
+      <button type="button" id="btnKapatPencere" class="btn btn-sm btn-outline" onclick="kapatPencere()">Kapat</button>
+    </div>
   </div>
 
-  <div class="card">
+  <div class="tabs">
+    <button type="button" id="tabTam" class="tab-btn aktif" onclick="modSec('tam')">📱 Tam Sayım</button>
+    <button type="button" id="tabKamera" class="tab-btn" onclick="modSec('kamera')">📷 Kamera Köprü</button>
+    <button type="button" id="tabSes" class="tab-btn" onclick="modSec('ses')">🎙️ Mic Köprü</button>
+  </div>
+
+  <!-- 1. TAM EKRAN KALICI SAYIM MODU (PWA / İFRAME KISITSIZ) -->
+  <div id="tamKart" style="display:flex; flex-direction:column; gap:10px;">
+    <!-- Bağlantı Ayarları Kartı -->
+    <div id="tamBaglantiKart" class="card d-none">
+      <div class="card-baslik">
+        <h2>🔗 Google Apps Script Bağlantısı</h2>
+        <button type="button" id="btnTamBaglantiKapat" class="btn btn-sm btn-outline d-none" onclick="TAM.baglantiPanelKapat()">Geri</button>
+      </div>
+      <div class="alan">
+        <label for="tamApiInput">Web Uygulaması URL (/exec)</label>
+        <input type="url" id="tamApiInput" class="inp" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div class="controls" style="margin-top:4px;">
+        <button type="button" id="btnTamBaglantiTest" class="btn btn-primary" onclick="TAM.baglantiKaydetVeTestEt()">✓ Test Et ve Bağlan</button>
+        <button type="button" class="btn btn-outline" onclick="TAM.baglantiTemizle()">Sıfırla</button>
+      </div>
+      <div id="tamBaglantiDurum" class="status">Ana uygulamadan "📱 Tam Ekran Sesli/Kamera" ile açarsanız adres otomatik gelir; veya /exec URL'sini 1 kez yapıştırın.</div>
+    </div>
+
+    <!-- Giriş Kartı -->
+    <div id="tamGirisKart" class="card d-none">
+      <div class="card-baslik">
+        <h2>🔐 Personel Girişi</h2>
+        <span id="tamSunucuRozet" class="badge badge-info">Bağlı</span>
+      </div>
+      <div class="grid-2">
+        <div class="alan">
+          <label for="tamKadi">Kullanıcı Adı</label>
+          <input type="text" id="tamKadi" class="inp" autocomplete="username" placeholder="kullanici1" onkeydown="if(event.key==='Enter'){TAM.girisYap();}">
+        </div>
+        <div class="alan">
+          <label for="tamSifre">Şifre</label>
+          <input type="password" id="tamSifre" class="inp" autocomplete="current-password" placeholder="••••••" onkeydown="if(event.key==='Enter'){TAM.girisYap();}">
+        </div>
+      </div>
+      <button type="button" id="btnTamGiris" class="btn btn-success" style="width:100%;" onclick="TAM.girisYap()">Giriş Yap</button>
+      <div id="tamGirisDurum" class="status"></div>
+    </div>
+
+    <!-- Aktif Sayım Çalışma Alanı -->
+    <div id="tamSayimAlani" class="d-none" style="display:flex; flex-direction:column; gap:10px;">
+      <!-- Oturum & Dolap Seçimi -->
+      <div class="card">
+        <div class="card-baslik" style="margin-bottom:6px;">
+          <h2 id="tamKullaniciRozet">👤 Hazır</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="TAM.baslangicYukle(true)">🔄 Yenile</button>
+            <button type="button" id="btnTamKilitle" class="btn btn-sm btn-warning d-none" onclick="TAM.dolapKilitle()">🔒 Dolabı Kilitle</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="alan" style="margin-bottom:0;">
+            <label for="tamOturumSec">Sayım Oturumu</label>
+            <select id="tamOturumSec" class="inp" onchange="TAM.oturumDegisti()"></select>
+          </div>
+          <div class="alan" style="margin-bottom:0;">
+            <label for="tamDolapSec">Sayılacak Dolap</label>
+            <select id="tamDolapSec" class="inp" onchange="TAM.dolapDegisti()"></select>
+          </div>
+        </div>
+        <div id="tamOzetBilgi" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;"></div>
+        <div class="ilerleme-dis"><div id="tamIlerlemeBar" class="ilerleme-ic"></div></div>
+        <div id="tamKilitUyari" class="status d-none" style="color:#fca5a5;"></div>
+      </div>
+
+      <!-- Eller-Serbest Canlı Sesli Sayım Kartı -->
+      <div class="card" style="border-color:#0284c7;">
+        <div class="card-baslik" style="margin-bottom:6px;">
+          <h2>🎙️ Canlı Sesli Sayım</h2>
+          <button type="button" id="btnTamSesliToggle" class="btn btn-sm btn-success" onclick="TAM.sesliBaslatDurdur()">▶ Sesli Başlat</button>
+        </div>
+        <div class="hedef-kutu" style="margin-bottom:8px;">
+          <div id="tamAktifKonum" class="hedef-etiket">Seçili İlaç Yok</div>
+          <div id="tamAktifIlac" class="hedef-ad">Aşağıdaki listeden seçin, barkod okutun veya "Sesli Başlat"a basın.</div>
+        </div>
+        <div class="controls" style="margin-top:0;">
+          <button type="button" id="btnTamDinle" class="btn btn-sm btn-success" onclick="TAM.sesliDinle()">🎤 Dinle</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="TAM.sesliTekrarOku()">🔊 Tekrar</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="TAM.sesliOnceki()">⏮ Önceki</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="TAM.sesliSonraki()">⏭ Atla</button>
+          <button type="button" class="btn btn-sm btn-danger" onclick="TAM.sesliDurdur()">⏹ Dur</button>
+        </div>
+        <div id="tamSesDurum" class="status">Örnek: "beş sıra on kutu", "üç sıra iki kutu dört açık", "on beş açık", "atla", "önceki", "kamera".</div>
+        <div id="tamSesCanli" class="ses-canli">🎤 Duyulan metin burada canlı görünür...</div>
+      </div>
+
+      <!-- Barkod Arama + Canlı Kamera + Gemini Foto AI -->
+      <div class="card">
+        <div class="card-baslik" style="margin-bottom:6px;">
+          <h2>📷 Kamera, Barkod &amp; Fotoğraf AI</h2>
+          <button type="button" id="btnTamKameraToggle" class="btn btn-sm btn-primary" onclick="TAM.kameraAcKapat()">📷 Kamerayı Aç</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="tamBarkodInput" class="inp" placeholder="Barkod / Karekod okut veya ilaç ara..." onkeydown="if(event.key==='Enter'){event.preventDefault(); TAM.barkodAra();}">
+          <button type="button" class="btn btn-primary" onclick="TAM.barkodAra()">Bul</button>
+        </div>
+        <div class="controls">
+          <button type="button" class="btn btn-sm btn-success" onclick="document.getElementById('tamFotoAiInput').click()">📸 Fotoğrafla Kutu Say (AI)</button>
+          <input type="file" id="tamFotoAiInput" accept="image/*" capture="environment" class="d-none" onchange="TAM.fotoAiAnalizEt(event)">
+        </div>
+        <div id="tamKameraAlan" class="d-none" style="margin-top:10px;">
+          <div id="tamReader"></div>
+          <div class="controls">
+            <button type="button" id="btnTamFlas" class="btn btn-sm btn-outline d-none" onclick="TAM.flasDegistir()">🔦 Flaş</button>
+            <button type="button" id="btnTamKameraDegis" class="btn btn-sm btn-outline d-none" onclick="TAM.kameraDegistir()">🔄 Kamera Değiştir</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="TAM.kameraDurdur()">⏹ Kamerayı Kapat</button>
+          </div>
+        </div>
+        <div id="tamAramaSonuc" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Manuel / Sesli Sayım Giriş Formu -->
+      <div id="tamFormKart" class="card">
+        <div class="card-baslik" style="margin-bottom:6px;">
+          <h2>📝 Sayım Girişi</h2>
+          <span id="tamFormIlacEtiket" class="badge badge-info">İlaç Seçilmedi</span>
+        </div>
+        <input type="hidden" id="tamSeciliIlacId">
+        <div class="grid-2">
+          <div class="alan">
+            <label for="tamGozSec">Göz / Raf Konumu</label>
+            <select id="tamGozSec" class="inp"></select>
+          </div>
+          <div class="alan">
+            <label for="tamKayitTipi">Kayıt Tipi</label>
+            <select id="tamKayitTipi" class="inp" onchange="TAM.tipDegisti()">
+              <option value="SIRA">SIRA (Sıra × Kutu × Kutu İçi + Açık)</option>
+              <option value="ACIK">AÇIK (Tekil Adet)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="alan" id="tamSiraGrup">
+            <label for="tamSiraNo">Sıra No</label>
+            <input type="number" id="tamSiraNo" class="inp" min="1" step="1" value="1" oninput="TAM.canliHesapla()">
+          </div>
+          <div class="alan" id="tamKutuGrup">
+            <label for="tamKutuSayisi">Kutu Sayısı</label>
+            <input type="number" id="tamKutuSayisi" class="inp" min="0" step="1" value="1" oninput="TAM.canliHesapla()">
+          </div>
+          <div class="alan" id="tamKutuIciGrup">
+            <label for="tamKutuIciAdet">Kutu İçi</label>
+            <input type="number" id="tamKutuIciAdet" class="inp" min="1" step="1" value="1" oninput="TAM.canliHesapla()">
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="alan">
+            <label for="tamAcikAdet">Açık Adet</label>
+            <input type="number" id="tamAcikAdet" class="inp" min="0" step="1" value="0" oninput="TAM.canliHesapla()">
+          </div>
+          <div class="alan">
+            <label for="tamStokDurumu">Stok Durumu</label>
+            <select id="tamStokDurumu" class="inp">
+              <option value="SAGLAM">SAĞLAM</option>
+              <option value="MIAD_GECMIS">MİADI GEÇMİŞ</option>
+              <option value="HASARLI">HASARLI</option>
+            </select>
+          </div>
+        </div>
+        <div class="toplam-kutu">
+          <span id="tamFormulYazi" style="font-size:0.8rem; font-weight:500;">(1 × 1 × 1) + 0</span>
+          <span id="tamToplamYazi">Toplam: 1 ADET</span>
+        </div>
+        <button type="button" id="btnTamKaydet" class="btn btn-success" style="width:100%;" onclick="TAM.kaydet()">💾 Kaydet</button>
+      </div>
+
+      <!-- Dolap İlaç Kılavuzu -->
+      <div class="card">
+        <div class="card-baslik" style="margin-bottom:6px;">
+          <h2>📚 Dolap İlaç Kılavuzu</h2>
+          <span id="tamKilavuzSayi" class="badge badge-info">0 ilaç</span>
+        </div>
+        <div class="filtre-bar">
+          <button type="button" id="fltTamSayilmayan" class="btn btn-sm btn-primary" onclick="TAM.filtreSec('SAYILMAYAN')">Sayılmayanlar</button>
+          <button type="button" id="fltTamTumu" class="btn btn-sm btn-outline" onclick="TAM.filtreSec('TUMU')">Tümü</button>
+          <button type="button" id="fltTamSayilan" class="btn btn-sm btn-outline" onclick="TAM.filtreSec('SAYILAN')">Sayılanlar</button>
+        </div>
+        <input type="text" id="tamAramaInput" class="inp" style="margin-bottom:8px;" placeholder="İlaç adı, konum (A1-1) veya barkod filtrele..." oninput="TAM.kilavuzCiz()">
+        <div id="tamKilavuzListe" class="liste"></div>
+      </div>
+
+      <!-- Son Kayıtlar -->
+      <div class="card">
+        <div class="card-baslik" style="margin-bottom:6px;">
+          <h2>🧾 Bu Dolaptaki Son Kayıtlar</h2>
+          <span id="tamKayitSayi" class="badge">0 kayıt</span>
+        </div>
+        <div id="tamKayitlarListe" class="liste"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. KÖPRÜ KAMERA MODU -->
+  <div id="kameraKart" class="card d-none">
     <div id="reader"></div>
     <div class="controls">
       <button type="button" id="btnBaslat" class="btn btn-primary" onclick="baslat()">▶ Kamerayı Başlat</button>
@@ -81,6 +457,27 @@
 
   <div id="sonuc" class="result"></div>
 
+  <!-- 3. KÖPRÜ HARİCİ SESLİ SAYIM MODU -->
+  <div id="sesKart" class="card d-none">
+    <div class="hedef-kutu">
+      <div class="hedef-etiket">Şu An Sayılan Konum &amp; İlaç</div>
+      <div id="sesHedef" class="hedef-ad">Ana pencereden ilaç seçimi bekleniyor...</div>
+    </div>
+
+    <div class="controls" style="margin-top:0;">
+      <button type="button" id="btnSesDinle" class="btn btn-success" onclick="sesDinle()">🎤 Dinle</button>
+      <button type="button" class="btn btn-primary" onclick="sesKomutYolla('atla')">⏭ Atla</button>
+      <button type="button" class="btn btn-outline" onclick="sesKomutYolla('tekrar')">🔊 Tekrar</button>
+      <button type="button" class="btn btn-outline" onclick="sesDurdurVeBildir()">⏹ Durdur</button>
+    </div>
+
+    <div id="sesDurum" class="status" style="margin-top:10px;">Hazır — konuşmak için "Dinle" butonuna basın veya ana ekranın okumasını bekleyin.</div>
+    <div id="sesSonuc" class="result" style="margin-top:10px;"></div>
+    <p class="status" style="font-size:0.78rem; color:#94a3b8; margin-top:10px;">
+      Örnek komutlar: "5 sıra 10 kutu", "3 sıra 4 kutu 2 açık", "15 açık", "atla", "tekrar", "kamera", "durdur".
+    </p>
+  </div>
+
   <script>
     var scanner = null;
     var aktif = false;
@@ -89,6 +486,18 @@
     var flasAcik = false;
     var sonKod = '';
     var sonZaman = 0;
+
+    var aktifMod = 'tam';
+    var sesTanima = null;
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function kutuphaneYukle() {
       if (typeof Html5Qrcode !== 'undefined') return Promise.resolve(true);
@@ -132,6 +541,105 @@
       } catch (e) {}
     }
 
+    // Türkçe sayı sözcüklerini rakama çevirir ("beş sıra on kutu" -> "5 sıra 10 kutu")
+    function turkceSayiDonustur(metin) {
+      var birler = {
+        'sıfır': 0, 'sifir': 0, 'bir': 1, 'iki': 2, 'üç': 3, 'uc': 3,
+        'dört': 4, 'dort': 4, 'beş': 5, 'bes': 5, 'altı': 6, 'alti': 6,
+        'yedi': 7, 'sekiz': 8, 'dokuz': 9
+      };
+      var onlar = {
+        'on': 10, 'yirmi': 20, 'otuz': 30, 'kırk': 40, 'kirk': 40,
+        'elli': 50, 'altmış': 60, 'altmis': 60, 'yetmiş': 70, 'yetmis': 70,
+        'seksen': 80, 'doksan': 90
+      };
+      var carpan = { 'yüz': 100, 'yuz': 100, 'bin': 1000 };
+      var tumKelimeler = Object.keys(carpan).concat(Object.keys(onlar), Object.keys(birler));
+      tumKelimeler.sort(function(a, b) { return b.length - a.length; });
+
+      function parcalaSayiKelimesi(kelime) {
+        var k = kelime.toLocaleLowerCase('tr');
+        if (birler[k] !== undefined || onlar[k] !== undefined || carpan[k] !== undefined) return [k];
+        var parcalar = [];
+        var pos = 0;
+        while (pos < k.length) {
+          var eslesti = '';
+          for (var i = 0; i < tumKelimeler.length; i++) {
+            var aday = tumKelimeler[i];
+            if (k.indexOf(aday, pos) === pos) {
+              eslesti = aday;
+              break;
+            }
+          }
+          if (!eslesti) return null;
+          parcalar.push(eslesti);
+          pos += eslesti.length;
+        }
+        return parcalar.length > 0 ? parcalar : null;
+      }
+
+      var rawTokens = String(metin || '').toLocaleLowerCase('tr').split(/([^a-zçğıöşü0-9]+)/i);
+      var out = [];
+      var toplam = 0;
+      var grup = 0;
+      var sayiAktif = false;
+      var bekleyenBosluk = [];
+
+      function kapatSayi() {
+        if (!sayiAktif) return;
+        out.push(String(toplam + grup));
+        if (bekleyenBosluk.length > 0) {
+          out = out.concat(bekleyenBosluk);
+          bekleyenBosluk = [];
+        }
+        toplam = 0;
+        grup = 0;
+        sayiAktif = false;
+      }
+
+      for (var t = 0; t < rawTokens.length; t++) {
+        var tok = rawTokens[t];
+        if (!tok) continue;
+        if (/^\s+$/.test(tok)) {
+          if (sayiAktif) bekleyenBosluk.push(tok);
+          else out.push(tok);
+          continue;
+        }
+        if (/^[a-zçğıöşü]+$/i.test(tok)) {
+          var parcalar = parcalaSayiKelimesi(tok);
+          if (parcalar) {
+            bekleyenBosluk = [];
+            for (var p = 0; p < parcalar.length; p++) {
+              var sk = parcalar[p];
+              if (carpan[sk] === 100) {
+                if (sayiAktif && (grup >= 100 || (grup % 100) >= 10)) kapatSayi();
+                grup = (grup === 0 ? 1 : grup) * 100;
+                sayiAktif = true;
+              } else if (carpan[sk] === 1000) {
+                toplam += (grup === 0 ? 1 : grup) * 1000;
+                grup = 0;
+                sayiAktif = true;
+              } else if (onlar[sk] !== undefined) {
+                if (sayiAktif && ((grup % 100) !== 0)) kapatSayi();
+                grup += onlar[sk];
+                sayiAktif = true;
+              } else if (birler[sk] !== undefined) {
+                var dv = birler[sk];
+                if (sayiAktif && ((dv === 0) || ((grup % 10) !== 0))) kapatSayi();
+                grup += dv;
+                sayiAktif = true;
+              }
+            }
+            continue;
+          }
+        }
+        kapatSayi();
+        out.push(tok);
+      }
+      kapatSayi();
+      return out.join('');
+    }
+
     async function durdur() {
       if (scanner) {
         try { if (aktif) await scanner.stop(); await scanner.clear(); } catch (e) {}
@@ -141,10 +649,147 @@
       flasAcik = false;
     }
 
+    function sesMikrofonDurdur() {
+      try { if (sesTanima) sesTanima.abort(); } catch (e) {}
+      sesTanima = null;
+    }
+
     async function kapatPencere() {
+      sesMikrofonDurdur();
       await durdur();
+      if (window.TAM) {
+        TAM.sesliDurdur();
+        await TAM.kameraDurdur();
+      }
       window.close();
     }
+
+    async function modSec(mod, otomatik) {
+      if (mod === 'ses') aktifMod = 'ses';
+      else if (mod === 'kamera') aktifMod = 'kamera';
+      else aktifMod = 'tam';
+
+      document.getElementById('tabTam').classList.toggle('aktif', aktifMod === 'tam');
+      document.getElementById('tabKamera').classList.toggle('aktif', aktifMod === 'kamera');
+      document.getElementById('tabSes').classList.toggle('aktif', aktifMod === 'ses');
+
+      document.getElementById('tamKart').classList.toggle('d-none', aktifMod !== 'tam');
+      document.getElementById('kameraKart').classList.toggle('d-none', aktifMod !== 'kamera');
+      document.getElementById('sesKart').classList.toggle('d-none', aktifMod !== 'ses');
+      document.getElementById('sonuc').style.display = 'none';
+
+      document.getElementById('btnTamBaglantiToggle').classList.toggle('d-none', aktifMod !== 'tam');
+      if (aktifMod !== 'tam') {
+        document.getElementById('btnTamCikis').classList.add('d-none');
+      }
+
+      if (aktifMod === 'tam') {
+        sesMikrofonDurdur();
+        await durdur();
+        document.getElementById('ustBaslik').textContent = '📱 Eczane Sayım Pro — Tam Ekran';
+        await TAM.baslat();
+      } else if (aktifMod === 'ses') {
+        TAM.sesliDurdur();
+        await TAM.kameraDurdur();
+        await durdur();
+        document.getElementById('ustBaslik').textContent = '🎙️ Canlı Harici Mikrofon';
+        if (otomatik && window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'ECZANE_SES_HAZIR' }, '*');
+        }
+      } else {
+        TAM.sesliDurdur();
+        await TAM.kameraDurdur();
+        sesMikrofonDurdur();
+        document.getElementById('ustBaslik').textContent = '📷 Canlı Barkod & İTS Karekod';
+        await baslat();
+      }
+    }
+
+    function sesHedefGuncelle(konum, ilacAdi) {
+      if (!konum && !ilacAdi) return;
+      document.getElementById('sesHedef').textContent = (konum ? konum + ' — ' : '') + (ilacAdi || '');
+    }
+
+    function sesKomutYolla(metin) {
+      sesMikrofonDurdur();
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'ECZANE_SES', metin: String(metin || '') }, '*');
+      } else {
+        document.getElementById('sesDurum').textContent = 'Ana sayım penceresi ile bağlantı bulunamadı.';
+      }
+    }
+
+    function sesDurdurVeBildir() {
+      sesMikrofonDurdur();
+      document.getElementById('sesDurum').textContent = 'Sesli dinleme durduruldu.';
+      sesKomutYolla('durdur');
+    }
+
+    function sesDinle() {
+      if (aktifMod !== 'ses') return;
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var durumEl = document.getElementById('sesDurum');
+      if (!SR) {
+        durumEl.textContent = 'Tarayıcınız ses tanımayı desteklemiyor (Chrome kullanın).';
+        return;
+      }
+      sesMikrofonDurdur();
+
+      var rec = new SR();
+      rec.lang = 'tr-TR';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      sesTanima = rec;
+      durumEl.textContent = '🎤 Dinleniyor... Şimdi konuşun';
+
+      rec.onresult = function(ev) {
+        var metin = (ev.results && ev.results[0] && ev.results[0][0]) ? ev.results[0][0].transcript : '';
+        bip();
+        var sEl = document.getElementById('sesSonuc');
+        sEl.style.display = 'block';
+        sEl.textContent = '✓ Duyulan: "' + metin + '"';
+        durumEl.textContent = 'Ana ekrana gönderildi, yanıt bekleniyor...';
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({ type: 'ECZANE_SES', metin: metin }, '*');
+        } else {
+          durumEl.textContent = 'Ana sayım penceresi kapalı veya bağlantısı koptu.';
+        }
+      };
+
+      rec.onerror = function(ev) {
+        var err = ev && ev.error ? ev.error : 'bilinmeyen';
+        if (err === 'no-speech') {
+          durumEl.textContent = 'Ses algılanamadı — tekrar "🎤 Dinle" butonuna basın.';
+        } else if (err === 'not-allowed' || err === 'service-not-allowed') {
+          durumEl.textContent = 'Bu pencerede mikrofon izni reddedildi; tarayıcı kilit simgesinden izin verin.';
+        } else if (err !== 'aborted') {
+          durumEl.textContent = 'Ses hatası: ' + err;
+        }
+      };
+
+      try {
+        rec.start();
+      } catch (err) {
+        durumEl.textContent = 'Mikrofon başlatılamadı: ' + err.message;
+      }
+    }
+
+    window.addEventListener('message', function(ev) {
+      if (window.opener && ev.source && ev.source !== window.opener) return;
+      var data = ev && ev.data;
+      if (!data || !data.type) return;
+
+      if (data.type === 'ECZANE_SES_DURUM') {
+        sesHedefGuncelle(data.konum, data.ilacAdi);
+        if (data.dinle) sesDinle();
+      } else if (data.type === 'ECZANE_SES_DINLE') {
+        sesHedefGuncelle(data.konum, data.ilacAdi);
+        sesDinle();
+      } else if (data.type === 'ECZANE_SES_DURDUR') {
+        sesMikrofonDurdur();
+        document.getElementById('sesDurum').textContent = 'Sesli sayım durduruldu.';
+      }
+    });
 
     async function baslat() {
       await durdur();
@@ -256,8 +901,1195 @@
       }
     }
 
-    window.addEventListener('beforeunload', function() { durdur(); });
-    window.addEventListener('DOMContentLoaded', baslat);
+    // ==================== TAM EKRAN KALICI SAYIM (PWA) ====================
+    var TAM = {
+      apiUrl: '',
+      token: '',
+      oturumId: '',
+      dolapId: '',
+      kullanici: null,
+      oturumlar: [],
+      dolaplar: [],
+      detay: null,
+      seciliIlac: null,
+      filtre: 'SAYILMAYAN',
+      bekleyenIslemId: '',
+      _yuklendi: false,
+      _toastTimer: null,
+      _sesliAktif: false,
+      _sesliIndeks: -1,
+      _aktifUtterance: null,
+      _sesTanima: null,
+      _noSpeechSayac: 0,
+      _tamScanner: null,
+      _tamKameraAktif: false,
+      _tamKameralar: [],
+      _tamKameraIdx: 0,
+      _tamFlas: false,
+      _sonTamKod: '',
+      _sonTamZaman: 0,
+      _aiBulunanlar: [],
+      _sonAramaListe: [],
+
+      toast: function(mesaj, tur) {
+        var el = document.getElementById('tamToast');
+        if (!el) return;
+        el.textContent = String(mesaj || '');
+        el.className = 'toast ' + (tur === 'err' ? 'err' : (tur === 'info' ? 'info' : 'ok'));
+        clearTimeout(TAM._toastTimer);
+        TAM._toastTimer = setTimeout(function() { el.className = 'toast'; }, 3400);
+      },
+
+      _hashOku: function() {
+        var rawHash = (window.location.hash || '').replace(/^#/, '');
+        if (!rawHash) return;
+        try {
+          var hp = new URLSearchParams(rawHash);
+          var api = (hp.get('api') || '').trim();
+          var token = (hp.get('token') || '').trim();
+          var oturum = (hp.get('oturum') || '').trim();
+          var dolap = (hp.get('dolap') || '').trim();
+          if (api) localStorage.setItem('eczane_api_url', api);
+          if (token) localStorage.setItem('eczane_token', token);
+          if (oturum) TAM.oturumId = oturum;
+          if (dolap) TAM.dolapId = dolap;
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } catch (ignore) {}
+      },
+
+      _depodanYukle: function() {
+        try {
+          TAM.apiUrl = (localStorage.getItem('eczane_api_url') || '').trim();
+          TAM.token = (localStorage.getItem('eczane_token') || '').trim();
+          if (!TAM.oturumId) TAM.oturumId = (localStorage.getItem('eczane_son_oturum') || '').trim();
+          if (!TAM.dolapId) TAM.dolapId = (localStorage.getItem('eczane_son_dolap') || '').trim();
+        } catch (ignore) {}
+      },
+
+      baslat: async function() {
+        TAM._hashOku();
+        TAM._depodanYukle();
+        if (TAM._yuklendi && TAM.token && TAM.apiUrl) {
+          document.getElementById('btnTamCikis').classList.remove('d-none');
+          return;
+        }
+        if (!TAM.apiUrl) {
+          TAM.baglantiPanelAc();
+          return;
+        }
+        if (!TAM.token) {
+          TAM._girisEkraniGoster();
+          return;
+        }
+        await TAM.baslangicYukle(false);
+      },
+
+      _ekranModu: function(hangisi) {
+        document.getElementById('tamBaglantiKart').classList.toggle('d-none', hangisi !== 'baglanti');
+        document.getElementById('tamGirisKart').classList.toggle('d-none', hangisi !== 'giris');
+        document.getElementById('tamSayimAlani').classList.toggle('d-none', hangisi !== 'sayim');
+        document.getElementById('btnTamCikis').classList.toggle('d-none', hangisi !== 'sayim');
+      },
+
+      baglantiPanelAc: function() {
+        document.getElementById('tamApiInput').value = TAM.apiUrl || '';
+        document.getElementById('btnTamBaglantiKapat').classList.toggle('d-none', !TAM.apiUrl);
+        TAM._ekranModu('baglanti');
+      },
+
+      baglantiPanelKapat: function() {
+        if (!TAM.apiUrl) return;
+        if (TAM.token && TAM._yuklendi) TAM._ekranModu('sayim');
+        else if (TAM.token) TAM.baslangicYukle(false);
+        else TAM._girisEkraniGoster();
+      },
+
+      baglantiTemizle: function() {
+        try {
+          localStorage.removeItem('eczane_api_url');
+          localStorage.removeItem('eczane_token');
+        } catch (ignore) {}
+        TAM.apiUrl = '';
+        TAM.token = '';
+        TAM._yuklendi = false;
+        document.getElementById('tamApiInput').value = '';
+        document.getElementById('tamBaglantiDurum').textContent = 'Kayıtlı bağlantı ve oturum temizlendi.';
+      },
+
+      baglantiKaydetVeTestEt: async function() {
+        var url = document.getElementById('tamApiInput').value.trim();
+        var dEl = document.getElementById('tamBaglantiDurum');
+        if (!url || url.indexOf('https://') !== 0) {
+          dEl.textContent = 'Lütfen geçerli bir https://.../exec adresi girin.';
+          return;
+        }
+        var btn = document.getElementById('btnTamBaglantiTest');
+        btn.disabled = true;
+        dEl.textContent = 'Sunucu bağlantısı test ediliyor...';
+        try {
+          var eski = TAM.apiUrl;
+          TAM.apiUrl = url;
+          var res = await TAM.api('sistemDurumuGetir', []);
+          if (!res || !res.basarili) {
+            TAM.apiUrl = eski;
+            dEl.textContent = 'Bağlantı başarısız: ' + ((res && res.hata) || 'Geçersiz yanıt');
+            return;
+          }
+          localStorage.setItem('eczane_api_url', url);
+          dEl.textContent = '✓ Bağlandı: ' + (res.appAdi || 'Eczane Sayım Pro') + ' v' + (res.versiyon || '');
+          TAM.toast('Sunucu bağlantısı kaydedildi', 'ok');
+          if (TAM.token) await TAM.baslangicYukle(false);
+          else TAM._girisEkraniGoster();
+        } catch (err) {
+          dEl.textContent = 'Bağlantı hatası: ' + err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      },
+
+      _girisEkraniGoster: function(mesaj) {
+        TAM._yuklendi = false;
+        TAM.sesliDurdur();
+        TAM.kameraDurdur();
+        TAM._ekranModu('giris');
+        document.getElementById('tamGirisDurum').textContent = mesaj || '';
+      },
+
+      api: async function(islem, args) {
+        if (!TAM.apiUrl) throw new Error('Sunucu URL tanımlı değil.');
+        var res = await fetch(TAM.apiUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ islem: islem, args: args || [] })
+        });
+        var text = await res.text();
+        var data = null;
+        try {
+          data = JSON.parse(text);
+        } catch (e) {
+          throw new Error('Sunucu JSON döndürmedi (HTTP ' + res.status + '). Apps Script erişim izni "Herkes" olmalı.');
+        }
+        if (data && !data.basarili && data.hata && String(data.hata).indexOf('Oturum') !== -1 && islem !== 'kullaniciGiris') {
+          TAM.token = '';
+          try { localStorage.removeItem('eczane_token'); } catch (ignore) {}
+          TAM._girisEkraniGoster(data.hata);
+        }
+        return data;
+      },
+
+      girisYap: async function() {
+        var ad = document.getElementById('tamKadi').value.trim();
+        var sifre = document.getElementById('tamSifre').value;
+        var dEl = document.getElementById('tamGirisDurum');
+        if (!ad || !sifre) {
+          dEl.textContent = 'Kullanıcı adı ve şifre girin.';
+          return;
+        }
+        var btn = document.getElementById('btnTamGiris');
+        btn.disabled = true;
+        dEl.textContent = 'Giriş yapılıyor...';
+        try {
+          var res = await TAM.api('kullaniciGiris', [ad, sifre]);
+          if (!res || !res.basarili) {
+            dEl.textContent = (res && res.hata) || 'Giriş başarısız.';
+            return;
+          }
+          TAM.token = res.token;
+          TAM.kullanici = res.kullanici || null;
+          localStorage.setItem('eczane_token', TAM.token);
+          document.getElementById('tamSifre').value = '';
+          TAM.toast('Hoş geldiniz, ' + (TAM.kullanici ? TAM.kullanici.AdSoyad : ad), 'ok');
+          await TAM.baslangicYukle(false);
+        } catch (err) {
+          dEl.textContent = 'Hata: ' + err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      },
+
+      cikisYap: async function() {
+        TAM.sesliDurdur();
+        await TAM.kameraDurdur();
+        try {
+          if (TAM.token && TAM.apiUrl) await TAM.api('kullaniciCikis', [TAM.token]);
+        } catch (ignore) {}
+        TAM.token = '';
+        TAM.kullanici = null;
+        TAM.detay = null;
+        TAM._yuklendi = false;
+        try { localStorage.removeItem('eczane_token'); } catch (ignore) {}
+        TAM._girisEkraniGoster('Çıkış yapıldı.');
+      },
+
+      baslangicYukle: async function(kullaniciTetik) {
+        try {
+          var res = await TAM.api('rafSayimBaslangicVerisiGetir', [TAM.token, TAM.oturumId || '']);
+          if (!res || !res.basarili) {
+            if (!TAM.token) return;
+            TAM.toast((res && res.hata) || 'Veriler alınamadı', 'err');
+            if (!TAM._yuklendi) TAM._girisEkraniGoster((res && res.hata) || '');
+            return;
+          }
+
+          if (!TAM.kullanici) {
+            try {
+              var kRes = await TAM.api('oturumKontrolEt', [TAM.token]);
+              if (kRes && kRes.basarili && kRes.kullanici) TAM.kullanici = kRes.kullanici;
+            } catch (ignore) {}
+          }
+          var kBilgi = TAM.kullanici ? ('👤 ' + TAM.kullanici.AdSoyad) : '👤 Aktif Oturum';
+          document.getElementById('tamKullaniciRozet').textContent = kBilgi;
+
+          TAM.oturumlar = res.oturumlar || [];
+          TAM.dolaplar = res.dolaplar || [];
+          if (res.oturum && res.oturum.OturumID) TAM.oturumId = res.oturum.OturumID;
+
+          var oSel = document.getElementById('tamOturumSec');
+          oSel.innerHTML = '';
+          for (var i = 0; i < TAM.oturumlar.length; i++) {
+            var o = TAM.oturumlar[i];
+            var opt = document.createElement('option');
+            opt.value = o.OturumID;
+            opt.textContent = o.SayimAdi + ' (' + o.Durum + ')';
+            oSel.appendChild(opt);
+          }
+          if (TAM.oturumId) oSel.value = TAM.oturumId;
+          if (!oSel.value && oSel.options.length > 0) oSel.selectedIndex = 0;
+          TAM.oturumId = oSel.value || '';
+
+          var dSel = document.getElementById('tamDolapSec');
+          dSel.innerHTML = '';
+          for (var j = 0; j < TAM.dolaplar.length; j++) {
+            var d = TAM.dolaplar[j];
+            var dOpt = document.createElement('option');
+            dOpt.value = d.DolapID;
+            dOpt.textContent = d.DolapKodu + ' (' + d.IlacSayisi + ' ilaç | ' + d.GorevDurumu + ')';
+            dSel.appendChild(dOpt);
+          }
+          if (TAM.dolapId) dSel.value = TAM.dolapId;
+          if (!dSel.value && dSel.options.length > 0) dSel.selectedIndex = 0;
+          TAM.dolapId = dSel.value || '';
+
+          try {
+            if (TAM.oturumId) localStorage.setItem('eczane_son_oturum', TAM.oturumId);
+            if (TAM.dolapId) localStorage.setItem('eczane_son_dolap', TAM.dolapId);
+          } catch (ignore) {}
+
+          TAM._yuklendi = true;
+          TAM._ekranModu('sayim');
+          if (TAM.oturumId && TAM.dolapId) {
+            await TAM.dolapDetayYukle();
+            if (kullaniciTetik) TAM.toast('Liste yenilendi', 'info');
+          } else {
+            document.getElementById('tamKilavuzListe').innerHTML = '<div class="status">Açık oturum veya erişilebilir dolap bulunamadı.</div>';
+          }
+        } catch (err) {
+          TAM.toast(err.message, 'err');
+        }
+      },
+
+      oturumDegisti: async function() {
+        TAM.sesliDurdur();
+        TAM.oturumId = document.getElementById('tamOturumSec').value;
+        await TAM.baslangicYukle(false);
+      },
+
+      dolapDegisti: async function() {
+        TAM.sesliDurdur();
+        TAM.dolapId = document.getElementById('tamDolapSec').value;
+        try { if (TAM.dolapId) localStorage.setItem('eczane_son_dolap', TAM.dolapId); } catch (ignore) {}
+        await TAM.dolapDetayYukle();
+      },
+
+      dolapDetayYukle: async function() {
+        if (!TAM.oturumId || !TAM.dolapId) return;
+        var res = await TAM.api('dolapSayimDetayGetir', [TAM.token, TAM.oturumId, TAM.dolapId]);
+        if (!res || !res.basarili) {
+          TAM.toast((res && res.hata) || 'Dolap verisi alınamadı', 'err');
+          return;
+        }
+        TAM.detay = res;
+        var db = res.dolapBilgi || {};
+        var oz = res.ozet || {};
+        var kl = res.kilavuz || [];
+        var sayilan = 0;
+        for (var i = 0; i < kl.length; i++) {
+          if (kl[i].SayilanAdet > 0) sayilan++;
+        }
+        var toplamIlac = kl.length;
+        var yuzde = toplamIlac > 0 ? Math.round((sayilan / toplamIlac) * 100) : 0;
+
+        document.getElementById('tamOzetBilgi').innerHTML =
+          '<span class="badge ' + (db.TumuKilitli ? 'badge-ok' : (db.Duzenlenebilir ? 'badge-info' : 'badge-warn')) + '">' +
+          (db.TumuKilitli ? '🔒 KİLİTLİ' : (db.Duzenlenebilir ? '● DÜZENLENEBİLİR' : 'SALT OKUNUR')) + '</span>' +
+          '<span class="badge badge-ok">Sayılan: ' + sayilan + ' / ' + toplamIlac + ' (%' + yuzde + ')</span>' +
+          '<span class="badge badge-info">Toplam Adet: ' + Number(oz.toplamAdet || 0) + '</span>';
+
+        document.getElementById('tamIlerlemeBar').style.width = yuzde + '%';
+
+        var kilitBtn = document.getElementById('btnTamKilitle');
+        kilitBtn.classList.toggle('d-none', !(db.Duzenlenebilir && !db.TumuKilitli && (res.kayitlar || []).length > 0));
+
+        var uyariEl = document.getElementById('tamKilitUyari');
+        if (!db.OturumAktif) {
+          uyariEl.textContent = '⚠ Seçili oturum AKTİF değil — yalnızca görüntüleme yapılabilir.';
+          uyariEl.classList.remove('d-none');
+        } else if (db.TumuKilitli) {
+          uyariEl.textContent = '🔒 Bu dolabın görevleri kilitlenmiştir.';
+          uyariEl.classList.remove('d-none');
+        } else if (!db.Duzenlenebilir) {
+          uyariEl.textContent = '🔒 Bu dolap başka bir kullanıcıya atanmış.';
+          uyariEl.classList.remove('d-none');
+        } else {
+          uyariEl.classList.add('d-none');
+        }
+
+        TAM._gozSeciciDoldur(TAM.seciliIlac ? TAM.seciliIlac.RafID : '');
+        TAM.kilavuzCiz();
+        TAM.kayitlarCiz();
+      },
+
+      _gozSeciciDoldur: function(tercihRafId) {
+        var sel = document.getElementById('tamGozSec');
+        sel.innerHTML = '';
+        var raflar = (TAM.detay && TAM.detay.raflar) || [];
+        for (var i = 0; i < raflar.length; i++) {
+          var rf = raflar[i];
+          if (!rf.Duzenlenebilir) continue;
+          var opt = document.createElement('option');
+          opt.value = rf.RafID;
+          opt.textContent = rf.RafKodu + (rf.IlacSayisi ? ' (' + rf.IlacSayisi + ')' : ' (boş)');
+          sel.appendChild(opt);
+        }
+        if (tercihRafId) sel.value = tercihRafId;
+        if (!sel.value && sel.options.length > 0) sel.selectedIndex = 0;
+      },
+
+      filtreSec: function(f) {
+        TAM.filtre = f;
+        document.getElementById('fltTamSayilmayan').className = 'btn btn-sm ' + (f === 'SAYILMAYAN' ? 'btn-primary' : 'btn-outline');
+        document.getElementById('fltTamTumu').className = 'btn btn-sm ' + (f === 'TUMU' ? 'btn-primary' : 'btn-outline');
+        document.getElementById('fltTamSayilan').className = 'btn btn-sm ' + (f === 'SAYILAN' ? 'btn-primary' : 'btn-outline');
+        TAM.kilavuzCiz();
+      },
+
+      kilavuzCiz: function() {
+        var listeEl = document.getElementById('tamKilavuzListe');
+        var kl = (TAM.detay && TAM.detay.kilavuz) || [];
+        var q = (document.getElementById('tamAramaInput').value || '').trim().toLocaleLowerCase('tr');
+        var html = '';
+        var gosterilen = 0;
+
+        for (var i = 0; i < kl.length; i++) {
+          var it = kl[i];
+          var sayildi = Number(it.SayilanAdet || 0) > 0;
+          if (TAM.filtre === 'SAYILMAYAN' && sayildi) continue;
+          if (TAM.filtre === 'SAYILAN' && !sayildi) continue;
+          if (q) {
+            var metin = (it.KonumKodu + ' ' + it.IlacAdi + ' ' + it.Barkod + ' ' + it.GTIN).toLocaleLowerCase('tr');
+            if (metin.indexOf(q) === -1) continue;
+          }
+          gosterilen++;
+          var seciliMi = TAM.seciliIlac && TAM.seciliIlac.IlacID === it.IlacID && TAM.seciliIlac.RafID === it.RafID;
+          html += '<div class="liste-item ' + (sayildi ? 'sayildi ' : '') + (seciliMi ? 'secili' : '') + '" onclick="TAM.kilavuzdanSec(' + i + ')">' +
+            '<div style="min-width:0;">' +
+              '<div><span class="badge badge-info">' + esc(it.KonumKodu || it.RafKodu) + '</span> <strong style="font-size:0.88rem;">' + esc(it.IlacAdi) + '</strong></div>' +
+              '<div style="font-size:0.75rem; color:#94a3b8; margin-top:2px;">Kutu İçi: ' + Number(it.KutuIciAdet || 1) + ' | ' + esc(it.Barkod || it.GTIN || '-') + '</div>' +
+            '</div>' +
+            '<span class="badge ' + (sayildi ? 'badge-ok' : 'badge-warn') + '">' + (sayildi ? (it.SayilanAdet + ' Adet') : 'Bekliyor') + '</span>' +
+          '</div>';
+        }
+        document.getElementById('tamKilavuzSayi').textContent = gosterilen + ' / ' + kl.length;
+        listeEl.innerHTML = html || '<div class="status">Bu filtreye uyan ilaç yok.</div>';
+      },
+
+      kayitlarCiz: function() {
+        var listeEl = document.getElementById('tamKayitlarListe');
+        var kayitlar = (TAM.detay && TAM.detay.kayitlar) || [];
+        document.getElementById('tamKayitSayi').textContent = kayitlar.length + ' kayıt';
+        if (kayitlar.length === 0) {
+          listeEl.innerHTML = '<div class="status">Henüz sayım kaydı yok.</div>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < kayitlar.length; i++) {
+          var k = kayitlar[i];
+          var detayStr = k.KayitTipi === 'SIRA'
+            ? (k.SiraNo + ' sıra × ' + k.KutuSayisi + ' kutu × ' + k.KutuIciAdet + (k.AcikAdet > 0 ? ' + ' + k.AcikAdet + ' açık' : ''))
+            : (k.AcikAdet + ' açık adet');
+          html += '<div class="liste-item" style="cursor:default;">' +
+            '<div style="min-width:0;">' +
+              '<div><span class="badge badge-info">' + esc(k.RafKodu) + '</span> <strong style="font-size:0.86rem;">' + esc(k.IlacAdi) + '</strong></div>' +
+              '<div style="font-size:0.75rem; color:#94a3b8;">' + esc(detayStr) + ' • ' + esc(k.KullaniciAdSoyad) + '</div>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:6px;">' +
+              '<span class="badge badge-ok">' + Number(k.ToplamAdet || 0) + '</span>' +
+              (k.Duzenlenebilir ? '<button type="button" class="btn btn-sm btn-danger" onclick="TAM.kayitSil(\'' + esc(k.KayitID) + '\')">🗑️</button>' : '') +
+            '</div>' +
+          '</div>';
+        }
+        listeEl.innerHTML = html;
+      },
+
+      kilavuzdanSec: function(idx) {
+        var it = ((TAM.detay && TAM.detay.kilavuz) || [])[idx];
+        if (!it) return;
+        TAM.ilacSec(it, it.RafID);
+      },
+
+      ilacSec: function(ilac, tercihRafId) {
+        TAM.seciliIlac = ilac;
+        TAM.bekleyenIslemId = 'TM-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7);
+        var konum = ilac.KonumKodu || ilac.RafKodu || 'Konum Seçin';
+
+        document.getElementById('tamAktifKonum').textContent = 'Konum: ' + konum;
+        document.getElementById('tamAktifIlac').textContent = ilac.IlacAdi || '';
+        document.getElementById('tamFormIlacEtiket').textContent = konum + ' — ' + (ilac.IlacAdi || '');
+        document.getElementById('tamSeciliIlacId').value = ilac.IlacID || '';
+
+        TAM._gozSeciciDoldur(tercihRafId || ilac.RafID || '');
+        document.getElementById('tamKayitTipi').value = 'SIRA';
+        document.getElementById('tamSiraNo').value = 1;
+        document.getElementById('tamKutuSayisi').value = 1;
+        document.getElementById('tamKutuIciAdet').value = Number(ilac.KutuIciAdet || 1);
+        document.getElementById('tamAcikAdet').value = 0;
+        document.getElementById('tamStokDurumu').value = 'SAGLAM';
+        TAM.tipDegisti();
+        TAM.kilavuzCiz();
+      },
+
+      tipDegisti: function() {
+        var siraMi = document.getElementById('tamKayitTipi').value === 'SIRA';
+        document.getElementById('tamSiraGrup').classList.toggle('d-none', !siraMi);
+        document.getElementById('tamKutuGrup').classList.toggle('d-none', !siraMi);
+        document.getElementById('tamKutuIciGrup').classList.toggle('d-none', !siraMi);
+        TAM.canliHesapla();
+      },
+
+      canliHesapla: function() {
+        var tip = document.getElementById('tamKayitTipi').value;
+        var sira = Number(document.getElementById('tamSiraNo').value) || 0;
+        var kutu = Number(document.getElementById('tamKutuSayisi').value) || 0;
+        var kutuIci = Number(document.getElementById('tamKutuIciAdet').value) || 1;
+        var acik = Number(document.getElementById('tamAcikAdet').value) || 0;
+        var toplam = tip === 'SIRA' ? ((sira * kutu * kutuIci) + acik) : acik;
+        document.getElementById('tamFormulYazi').textContent = tip === 'SIRA'
+          ? ('(' + sira + ' × ' + kutu + ' × ' + kutuIci + ') + ' + acik)
+          : (acik + ' açık adet');
+        document.getElementById('tamToplamYazi').textContent = 'Toplam: ' + toplam + ' ADET';
+        return toplam;
+      },
+
+      kaydet: async function() {
+        var ilacId = document.getElementById('tamSeciliIlacId').value;
+        var rafId = document.getElementById('tamGozSec').value;
+        if (!ilacId) {
+          TAM.toast('Önce bir ilaç seçin.', 'err');
+          return false;
+        }
+        if (!rafId) {
+          TAM.toast('Düzenlenebilir raf/göz bulunamadı.', 'err');
+          return false;
+        }
+        var toplam = TAM.canliHesapla();
+        if (toplam <= 0) {
+          TAM.toast('Toplam adet sıfırdan büyük olmalıdır.', 'err');
+          return false;
+        }
+
+        var veri = {
+          IstemciIslemID: TAM.bekleyenIslemId || ('TM-' + Date.now()),
+          OturumID: TAM.oturumId,
+          RafID: rafId,
+          IlacID: ilacId,
+          KayitTipi: document.getElementById('tamKayitTipi').value,
+          SiraNo: document.getElementById('tamSiraNo').value,
+          KutuSayisi: document.getElementById('tamKutuSayisi').value,
+          KutuIciAdet: document.getElementById('tamKutuIciAdet').value,
+          AcikAdet: document.getElementById('tamAcikAdet').value,
+          StokDurumu: document.getElementById('tamStokDurumu').value,
+          EnYakinSKT: ''
+        };
+
+        var btn = document.getElementById('btnTamKaydet');
+        btn.disabled = true;
+        try {
+          var res = await TAM.api('rafSayimEkle', [TAM.token, veri]);
+          if (!res || !res.basarili) {
+            TAM.toast((res && res.hata) || 'Kayıt başarısız', 'err');
+            return false;
+          }
+          bip();
+          TAM.toast((res.mesaj || (toplam + ' adet kaydedildi')), 'ok');
+          TAM.bekleyenIslemId = '';
+          await TAM.dolapDetayYukle();
+          return true;
+        } catch (err) {
+          TAM.toast(err.message, 'err');
+          return false;
+        } finally {
+          btn.disabled = false;
+        }
+      },
+
+      kayitSil: async function(kayitId) {
+        if (!confirm('Bu sayım kaydını iptal etmek istiyor musunuz?')) return;
+        try {
+          var res = await TAM.api('rafSayimPasiflestir', [TAM.token, kayitId]);
+          if (!res || !res.basarili) {
+            TAM.toast((res && res.hata) || 'Silinemedi', 'err');
+            return;
+          }
+          TAM.toast('Kayıt iptal edildi', 'info');
+          await TAM.dolapDetayYukle();
+        } catch (err) {
+          TAM.toast(err.message, 'err');
+        }
+      },
+
+      dolapKilitle: async function() {
+        var db = TAM.detay && TAM.detay.dolapBilgi;
+        if (!db) return;
+        if (!confirm(db.DolapKodu + ' dolabının sayım görevlerini bitirip kilitlemek istiyor musunuz?')) return;
+        try {
+          var res = await TAM.api('dolapGorevleriniKilitle', [TAM.token, TAM.oturumId, TAM.dolapId]);
+          if (!res || !res.basarili) {
+            TAM.toast((res && res.hata) || 'Kilitlenemedi', 'err');
+            return;
+          }
+          TAM.sesliDurdur();
+          TAM.toast(res.mesaj || 'Dolap kilitlendi', 'ok');
+          await TAM.baslangicYukle(false);
+        } catch (err) {
+          TAM.toast(err.message, 'err');
+        }
+      },
+
+      // -------- SESLİ SAYIM --------
+      _sesliMetinHazirla: function(konum, ilacAdi) {
+        var k = String(konum || '').replace(/\s*\(#\d+\)$/, '').trim().toLocaleLowerCase('tr');
+        var konumMetin = '';
+        var mGoz = k.match(/^([a-zçğıöşü]+)[-\s]*(\d+)[-\s]+(\d+)$/);
+        var mRaf = k.match(/^([a-zçğıöşü]+)[-\s]*(\d+)$/);
+        if (mGoz) konumMetin = mGoz[1] + ' ' + mGoz[2] + ', ' + mGoz[3] + '. göz';
+        else if (mRaf) konumMetin = mRaf[1] + ' ' + mRaf[2];
+        else if (k) konumMetin = k.replace(/-/g, ' ');
+
+        var kisaltmaMap = {
+          mg: 'miligram', mcg: 'mikrogram', ml: 'mililitre', mmol: 'milimol',
+          iu: 'ünite', 'ıu': 'ünite', flk: 'flakon', amp: 'ampul',
+          tb: 'tablet', tab: 'tablet', tbl: 'tablet', kap: 'kapsül', kaps: 'kapsül',
+          sol: 'solüsyon', srp: 'şurup', 'şrp': 'şurup', enj: 'enjeksiyon',
+          iv: 'damar içi', 'ıv': 'damar içi', im: 'kas içi', 'ım': 'kas içi', gr: 'gram'
+        };
+
+        var ad = String(ilacAdi || '').toLocaleLowerCase('tr')
+          .replace(/%\s*(\d+)/g, ' yüzde $1 ')
+          .replace(/\//g, ' bölü ')
+          .replace(/(\d)\s*g(?=$|[^a-zçğıöşü0-9])/g, '$1 gram')
+          .replace(/(^|[^a-zçğıöşü])(mg|mcg|ml|mmol|iu|ıu|flk|amp|tb|tab|tbl|kap|kaps|sol|srp|şrp|enj|iv|ıv|im|ım|gr)(?=$|[^a-zçğıöşü0-9])/g, function(_, onek, kod) {
+            return (onek || '') + ' ' + (kisaltmaMap[kod] || kod);
+          })
+          .replace(/[-_()]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        return (konumMetin ? konumMetin + ', ' : '') + ad + '. Sayım?';
+      },
+
+      _sesliKonus: function(metin, bittiginde) {
+        try {
+          if (!('speechSynthesis' in window)) {
+            if (bittiginde) bittiginde();
+            return;
+          }
+          window.speechSynthesis.cancel();
+          var temiz = String(metin || '').replace(/[A-ZÇĞİÖŞÜ]{2,}/g, function(w) {
+            return w.toLocaleLowerCase('tr');
+          });
+          var u = new SpeechSynthesisUtterance(temiz);
+          var sesler = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          var trSes = null;
+          for (var i = 0; i < sesler.length; i++) {
+            var dil = String(sesler[i].lang || '').toLowerCase();
+            if (dil.indexOf('tr') === 0) {
+              if (String(sesler[i].name || '').toLowerCase().indexOf('google') !== -1) {
+                trSes = sesler[i];
+                break;
+              }
+              if (!trSes) trSes = sesler[i];
+            }
+          }
+          if (trSes) u.voice = trSes;
+          u.lang = 'tr-TR';
+          u.rate = 1.0;
+          u.pitch = 1.0;
+          TAM._aktifUtterance = u;
+          u.onend = function() {
+            TAM._aktifUtterance = null;
+            if (bittiginde) bittiginde();
+          };
+          u.onerror = function() {
+            TAM._aktifUtterance = null;
+            if (bittiginde) bittiginde();
+          };
+          window.speechSynthesis.speak(u);
+        } catch (ignore) {
+          TAM._aktifUtterance = null;
+          if (bittiginde) bittiginde();
+        }
+      },
+
+      sesliBaslatDurdur: function() {
+        if (TAM._sesliAktif) {
+          TAM.sesliDurdur();
+          return;
+        }
+        var db = TAM.detay && TAM.detay.dolapBilgi;
+        if (!db) { TAM.toast('Önce dolap seçin.', 'err'); return; }
+        if (!db.Duzenlenebilir) { TAM.toast('Bu dolap düzenlenemez (kilitli veya yetkisiz).', 'err'); return; }
+        var kl = TAM.detay.kilavuz || [];
+        if (kl.length === 0) { TAM.toast('Bu dolapta kılavuz ilaç yok.', 'info'); return; }
+
+        TAM._sesliAktif = true;
+        TAM._sesliIndeks = -1;
+        TAM._noSpeechSayac = 0;
+        document.getElementById('btnTamSesliToggle').textContent = '⏹ Sesliyi Durdur';
+        document.getElementById('btnTamSesliToggle').className = 'btn btn-sm btn-danger';
+        TAM.sesliSonraki();
+      },
+
+      sesliDurdur: function() {
+        TAM._sesliAktif = false;
+        TAM._aktifUtterance = null;
+        try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (ignore) {}
+        try { if (TAM._sesTanima) TAM._sesTanima.abort(); } catch (ignore) {}
+        TAM._sesTanima = null;
+        var btn = document.getElementById('btnTamSesliToggle');
+        if (btn) {
+          btn.textContent = '▶ Sesli Başlat';
+          btn.className = 'btn btn-sm btn-success';
+        }
+        var dEl = document.getElementById('tamSesDurum');
+        if (dEl) dEl.textContent = 'Sesli sayım durduruldu.';
+      },
+
+      _sesliHedefOku: function(indeks) {
+        var kl = (TAM.detay && TAM.detay.kilavuz) || [];
+        var hedef = kl[indeks];
+        if (!hedef) return;
+        TAM._sesliIndeks = indeks;
+        TAM._noSpeechSayac = 0;
+        var konum = hedef.KonumKodu || hedef.RafKodu || '';
+        TAM.ilacSec(hedef, hedef.RafID);
+        document.getElementById('tamSesDurum').textContent = '🔊 Okunuyor: ' + konum + ' — ' + hedef.IlacAdi;
+        TAM._sesliKonus(TAM._sesliMetinHazirla(konum, hedef.IlacAdi), function() {
+          if (TAM._sesliAktif) TAM.sesliDinle();
+        });
+      },
+
+      sesliSonraki: function() {
+        if (!TAM.detay) return;
+        var kl = TAM.detay.kilavuz || [];
+        var bulunan = -1;
+        for (var i = TAM._sesliIndeks + 1; i < kl.length; i++) {
+          if (kl[i].Duzenlenebilir && !(kl[i].SayilanAdet > 0)) { bulunan = i; break; }
+        }
+        if (bulunan === -1) {
+          for (var j = 0; j <= TAM._sesliIndeks && j < kl.length; j++) {
+            if (kl[j].Duzenlenebilir && !(kl[j].SayilanAdet > 0)) { bulunan = j; break; }
+          }
+        }
+        if (bulunan === -1) {
+          document.getElementById('tamSesDurum').textContent = '✓ Bu dolaptaki tüm ilaçlar sayıldı!';
+          TAM._sesliKonus('Bu dolaptaki tüm ilaçlar sayıldı.');
+          TAM._sesliAktif = false;
+          var btn = document.getElementById('btnTamSesliToggle');
+          if (btn) { btn.textContent = '▶ Sesli Başlat'; btn.className = 'btn btn-sm btn-success'; }
+          return;
+        }
+        TAM._sesliAktif = true;
+        TAM._sesliHedefOku(bulunan);
+      },
+
+      sesliOnceki: function() {
+        if (!TAM.detay) return;
+        var kl = TAM.detay.kilavuz || [];
+        var bas = TAM._sesliIndeks > 0 ? TAM._sesliIndeks - 1 : kl.length - 1;
+        var bulunan = -1;
+        for (var i = bas; i >= 0; i--) {
+          if (kl[i].Duzenlenebilir) { bulunan = i; break; }
+        }
+        if (bulunan === -1) {
+          for (var j = kl.length - 1; j > bas && j >= 0; j--) {
+            if (kl[j].Duzenlenebilir) { bulunan = j; break; }
+          }
+        }
+        if (bulunan !== -1) TAM._sesliHedefOku(bulunan);
+      },
+
+      sesliTekrarOku: function() {
+        var kl = (TAM.detay && TAM.detay.kilavuz) || [];
+        if (TAM._sesliIndeks >= 0 && kl[TAM._sesliIndeks]) {
+          TAM._sesliHedefOku(TAM._sesliIndeks);
+        } else if (TAM.seciliIlac) {
+          var konum = TAM.seciliIlac.KonumKodu || TAM.seciliIlac.RafKodu || '';
+          TAM._sesliKonus(TAM._sesliMetinHazirla(konum, TAM.seciliIlac.IlacAdi), function() {
+            if (TAM._sesliAktif) TAM.sesliDinle();
+          });
+        }
+      },
+
+      sesliDinle: function() {
+        var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var dEl = document.getElementById('tamSesDurum');
+        if (!SR) {
+          dEl.textContent = 'Bu tarayıcı ses tanımayı desteklemiyor (Chrome kullanın).';
+          return;
+        }
+        try { if (TAM._sesTanima) TAM._sesTanima.abort(); } catch (ignore) {}
+
+        var rec = new SR();
+        rec.lang = 'tr-TR';
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        TAM._sesTanima = rec;
+        dEl.textContent = '🎤 Dinleniyor... Konuşabilirsiniz';
+
+        rec.onresult = function(ev) {
+          var ara = '';
+          var finalMetin = '';
+          for (var i = ev.resultIndex; i < ev.results.length; i++) {
+            var parca = ev.results[i][0] ? ev.results[i][0].transcript : '';
+            if (ev.results[i].isFinal) finalMetin += parca + ' ';
+            else ara += parca;
+          }
+          var canliEl = document.getElementById('tamSesCanli');
+          if (ara.trim()) {
+            canliEl.textContent = '🎤 Duyuluyor: "' + ara.trim() + '..."';
+          }
+          if (finalMetin.trim()) {
+            TAM._noSpeechSayac = 0;
+            var temiz = finalMetin.trim();
+            canliEl.textContent = '✓ Duyulan: "' + temiz + '"';
+            TAM._sesliKomutIsle(temiz);
+          }
+        };
+
+        rec.onerror = function(ev) {
+          var err = ev && ev.error ? ev.error : 'bilinmeyen';
+          if (err === 'no-speech') {
+            if (TAM._sesliAktif && TAM._noSpeechSayac < 2) {
+              TAM._noSpeechSayac++;
+              dEl.textContent = '🎤 Ses bekleniyor (' + TAM._noSpeechSayac + '/2)...';
+              setTimeout(function() { if (TAM._sesliAktif) TAM.sesliDinle(); }, 350);
+            } else {
+              dEl.textContent = 'Ses algılanamadı — konuşmak için "🎤 Dinle"ye basın.';
+            }
+          } else if (err === 'not-allowed' || err === 'service-not-allowed') {
+            dEl.textContent = 'Mikrofon izni reddedildi; tarayıcı kilit simgesinden izin verin.';
+          } else if (err !== 'aborted') {
+            dEl.textContent = 'Ses hatası: ' + err;
+          }
+        };
+
+        try {
+          rec.start();
+        } catch (err) {
+          dEl.textContent = 'Mikrofon başlatılamadı: ' + err.message;
+        }
+      },
+
+      _sesliKomutIsle: async function(ham) {
+        var cevrilmis = turkceSayiDonustur(ham).trim();
+        var t = cevrilmis.toLocaleLowerCase('tr');
+        if (!t) return;
+
+        if (t.indexOf('durdur') !== -1 || t.indexOf('kapat') !== -1) {
+          TAM.sesliDurdur();
+          return;
+        }
+        if (t.indexOf('atla') !== -1 || t.indexOf('geç') !== -1 || t.indexOf('sonraki') !== -1) {
+          TAM.sesliSonraki();
+          return;
+        }
+        if (t.indexOf('önceki') !== -1 || t.indexOf('geri') !== -1) {
+          TAM.sesliOnceki();
+          return;
+        }
+        if (t.indexOf('tekrar') !== -1) {
+          TAM.sesliTekrarOku();
+          return;
+        }
+        if (t.indexOf('kamera') !== -1 || t.indexOf('okut') !== -1) {
+          await TAM.kameraBaslat();
+          return;
+        }
+
+        if (!document.getElementById('tamSeciliIlacId').value) {
+          TAM.toast('Önce listeden bir ilaç seçin veya Sesli Başlat deyin.', 'info');
+          return;
+        }
+
+        var siraM = t.match(/(\d+)\s*sıra/);
+        var kutuM = t.match(/(\d+)\s*kutu/);
+        var acikM = t.match(/(\d+)\s*açık/);
+        var tekSayi = (!siraM && !kutuM && !acikM) ? t.match(/^(\d+)$/) : null;
+
+        if (siraM || kutuM) {
+          document.getElementById('tamKayitTipi').value = 'SIRA';
+          document.getElementById('tamSiraNo').value = siraM ? Number(siraM[1]) : 1;
+          document.getElementById('tamKutuSayisi').value = kutuM ? Number(kutuM[1]) : 1;
+          document.getElementById('tamAcikAdet').value = acikM ? Number(acikM[1]) : 0;
+        } else if (acikM) {
+          document.getElementById('tamKayitTipi').value = 'ACIK';
+          document.getElementById('tamAcikAdet').value = Number(acikM[1]);
+        } else if (tekSayi) {
+          document.getElementById('tamKayitTipi').value = 'ACIK';
+          document.getElementById('tamAcikAdet').value = Number(tekSayi[1]);
+        } else {
+          document.getElementById('tamSesDurum').textContent = '🤖 Gemini komutu çözümlüyor...';
+          try {
+            var ilac = TAM.seciliIlac || {};
+            var gRes = await TAM.api('geminiSesliKomutCozumle', [TAM.token, ham, {
+              konum: ilac.KonumKodu || ilac.RafKodu || '',
+              ilacAdi: ilac.IlacAdi || ''
+            }]);
+            if (gRes && gRes.basarili && gRes.komut) {
+              var km = gRes.komut;
+              if (km.aksiyon === 'DURDUR') { TAM.sesliDurdur(); return; }
+              if (km.aksiyon === 'ATLA') { TAM.sesliSonraki(); return; }
+              if (km.aksiyon === 'TEKRAR') { TAM.sesliTekrarOku(); return; }
+              if (km.aksiyon === 'KAMERA') { await TAM.kameraBaslat(); return; }
+              if (km.aksiyon === 'SAYIM_EKLE') {
+                if (km.kayitTipi === 'ACIK') {
+                  document.getElementById('tamKayitTipi').value = 'ACIK';
+                  document.getElementById('tamAcikAdet').value = Number(km.acikAdet || 0);
+                } else {
+                  document.getElementById('tamKayitTipi').value = 'SIRA';
+                  document.getElementById('tamSiraNo').value = Number(km.siraNo || 1);
+                  document.getElementById('tamKutuSayisi').value = Number(km.kutuSayisi || 1);
+                  document.getElementById('tamAcikAdet').value = Number(km.acikAdet || 0);
+                }
+              } else {
+                TAM._sesliKonus(km.cevap || 'Anlayamadım, lütfen tekrar söyleyin.', function() {
+                  if (TAM._sesliAktif) TAM.sesliDinle();
+                });
+                return;
+              }
+            } else {
+              var msg = (gRes && gRes.anahtarEksik)
+                ? 'Doğal konuşma için ana uygulamada Gemini API anahtarını girin veya "5 sıra 10 kutu" deyin.'
+                : 'Anlayamadım, lütfen tekrar söyleyin.';
+              document.getElementById('tamSesDurum').textContent = msg;
+              TAM._sesliKonus(msg, function() {
+                if (TAM._sesliAktif) TAM.sesliDinle();
+              });
+              return;
+            }
+          } catch (err) {
+            TAM._sesliKonus('Bağlantı hatası, lütfen tekrar söyleyin.', function() {
+              if (TAM._sesliAktif) TAM.sesliDinle();
+            });
+            return;
+          }
+        }
+
+        TAM.tipDegisti();
+        var toplam = TAM.canliHesapla();
+        var kaydedildi = await TAM.kaydet();
+        if (kaydedildi && TAM._sesliAktif) {
+          TAM._sesliKonus(toplam + ' adet kaydedildi.', function() {
+            if (TAM._sesliAktif) TAM.sesliSonraki();
+          });
+        }
+      },
+
+      // -------- INLINE KAMERA & ARAMA & FOTO AI --------
+      kameraAcKapat: async function() {
+        if (TAM._tamKameraAktif) await TAM.kameraDurdur();
+        else await TAM.kameraBaslat();
+      },
+
+      kameraBaslat: async function() {
+        await TAM.kameraDurdur();
+        document.getElementById('tamKameraAlan').classList.remove('d-none');
+        document.getElementById('btnTamKameraToggle').textContent = '⏹ Kamerayı Kapat';
+        var yuklu = await kutuphaneYukle();
+        if (!yuklu) {
+          TAM.toast('Barkod kütüphanesi yüklenemedi.', 'err');
+          return;
+        }
+        try {
+          var formatlar = [
+            Html5QrcodeSupportedFormats.DATA_MATRIX,
+            Html5QrcodeSupportedFormats.QR_CODE,
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39
+          ];
+          TAM._tamScanner = new Html5Qrcode('tamReader', {
+            formatsToSupport: formatlar,
+            useBarCodeDetectorIfSupported: true,
+            verbose: false
+          });
+          var hedef = TAM._tamKameralar.length > 0 && TAM._tamKameralar[TAM._tamKameraIdx]
+            ? TAM._tamKameralar[TAM._tamKameraIdx].id
+            : { facingMode: 'environment' };
+          await TAM._tamScanner.start(
+            hedef,
+            {
+              fps: 15,
+              qrbox: function(w, h) {
+                var k = Math.max(190, Math.min(290, Math.floor(Math.min(w, h) * 0.74)));
+                return { width: k, height: Math.floor(k * 0.85) };
+              }
+            },
+            function(kod) { TAM._kameraOkundu(kod); },
+            function() {}
+          );
+          TAM._tamKameraAktif = true;
+          try {
+            var list = await Html5Qrcode.getCameras();
+            if (list && list.length > 1) {
+              TAM._tamKameralar = list;
+              document.getElementById('btnTamKameraDegis').classList.remove('d-none');
+            }
+          } catch (ignore) {}
+          try {
+            var cap = TAM._tamScanner.getRunningTrackCapabilities ? TAM._tamScanner.getRunningTrackCapabilities() : null;
+            document.getElementById('btnTamFlas').classList.toggle('d-none', !(cap && cap.torch));
+          } catch (ignore) {}
+        } catch (err) {
+          TAM.toast('Kamera başlatılamadı: ' + (err && err.message ? err.message : err), 'err');
+        }
+      },
+
+      kameraDurdur: async function() {
+        if (TAM._tamScanner) {
+          try {
+            if (TAM._tamKameraAktif) await TAM._tamScanner.stop();
+            await TAM._tamScanner.clear();
+          } catch (ignore) {}
+          TAM._tamScanner = null;
+        }
+        TAM._tamKameraAktif = false;
+        TAM._tamFlas = false;
+        var alan = document.getElementById('tamKameraAlan');
+        if (alan) alan.classList.add('d-none');
+        var btn = document.getElementById('btnTamKameraToggle');
+        if (btn) btn.textContent = '📷 Kamerayı Aç';
+      },
+
+      flasDegistir: async function() {
+        if (!TAM._tamScanner || !TAM._tamKameraAktif) return;
+        try {
+          var yeni = !TAM._tamFlas;
+          await TAM._tamScanner.applyVideoConstraints({ advanced: [{ torch: yeni }] });
+          TAM._tamFlas = yeni;
+          document.getElementById('btnTamFlas').textContent = TAM._tamFlas ? '🔦 Flaş Açık' : '🔦 Flaş';
+        } catch (ignore) {}
+      },
+
+      kameraDegistir: async function() {
+        if (TAM._tamKameralar.length < 2) return;
+        TAM._tamKameraIdx = (TAM._tamKameraIdx + 1) % TAM._tamKameralar.length;
+        await TAM.kameraBaslat();
+      },
+
+      _kameraOkundu: async function(kod) {
+        var now = Date.now();
+        if (kod === TAM._sonTamKod && (now - TAM._sonTamZaman) < 2500) return;
+        TAM._sonTamKod = kod;
+        TAM._sonTamZaman = now;
+        bip();
+        document.getElementById('tamBarkodInput').value = kod;
+        await TAM.barkodAra();
+      },
+
+      barkodAra: async function() {
+        var ham = document.getElementById('tamBarkodInput').value.trim();
+        var kutu = document.getElementById('tamAramaSonuc');
+        if (!ham) { kutu.innerHTML = ''; return; }
+
+        var gtin = gtinCikar(ham);
+        var kl = (TAM.detay && TAM.detay.kilavuz) || [];
+        if (/^\d{13,14}$/.test(gtin)) {
+          for (var i = 0; i < kl.length; i++) {
+            var kGtin = kl[i].GTIN || gtinCikar(kl[i].Barkod);
+            if (kGtin && kGtin === gtin) {
+              kutu.innerHTML = '';
+              TAM.ilacSec(kl[i], kl[i].RafID);
+              TAM.toast('İlaç dolap listesinde bulundu', 'ok');
+              return;
+            }
+          }
+        }
+
+        kutu.innerHTML = '<div class="status">Aranıyor...</div>';
+        try {
+          if (/^\d{13,14}$/.test(gtin)) {
+            var tekRes = await TAM.api('ilacBarkodIleBul', [TAM.token, ham]);
+            if (tekRes && tekRes.basarili && tekRes.ilac) {
+              kutu.innerHTML = '';
+              TAM.ilacSec(tekRes.ilac, null);
+              TAM.toast('İlaç barkoddan bulundu', 'ok');
+              return;
+            }
+          }
+          var araRes = await TAM.api('ilaclariAra', [TAM.token, { arama: ham, sadeceAktif: true, limit: 12 }]);
+          if (!araRes || !araRes.basarili) {
+            kutu.innerHTML = '<div class="status" style="color:#fca5a5;">' + esc((araRes && araRes.hata) || 'Arama hatası') + '</div>';
+            return;
+          }
+          var liste = araRes.ilaclar || [];
+          if (liste.length === 0) {
+            kutu.innerHTML = '<div class="status" style="color:#fde68a;">Eşleşen ilaç bulunamadı (GTIN: ' + esc(gtin) + ').</div>';
+            return;
+          }
+          if (liste.length === 1) {
+            kutu.innerHTML = '';
+            TAM.ilacSec(liste[0], null);
+            return;
+          }
+          TAM._sonAramaListe = liste;
+          var html = '<div class="liste">';
+          for (var j = 0; j < liste.length; j++) {
+            var il = liste[j];
+            html += '<div class="liste-item" onclick="TAM.aramaSonucSec(' + j + ')">' +
+              '<div><strong>' + esc(il.IlacAdi) + '</strong><div style="font-size:0.75rem;color:#94a3b8;">' + esc(il.Barkod || il.GTIN) + ' | Kutu İçi: ' + Number(il.KutuIciAdet || 1) + '</div></div>' +
+              '<span class="badge badge-info">Seç</span></div>';
+          }
+          html += '</div>';
+          kutu.innerHTML = html;
+        } catch (err) {
+          kutu.innerHTML = '<div class="status" style="color:#fca5a5;">' + esc(err.message) + '</div>';
+        }
+      },
+
+      aramaSonucSec: function(idx) {
+        var il = TAM._sonAramaListe[idx];
+        if (!il) return;
+        document.getElementById('tamAramaSonuc').innerHTML = '';
+        TAM.ilacSec(il, null);
+      },
+
+      fotoAiAnalizEt: function(ev) {
+        var dosya = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
+        if (ev && ev.target) ev.target.value = '';
+        if (!dosya) return;
+        var kutu = document.getElementById('tamAramaSonuc');
+        kutu.innerHTML = '<div class="status">🤖 Fotoğraf Gemini Vision ile analiz ediliyor...</div>';
+
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          var img = new Image();
+          img.onload = async function() {
+            try {
+              var maxKenar = 1280;
+              var w = img.width;
+              var h = img.height;
+              if (w > maxKenar || h > maxKenar) {
+                if (w > h) { h = Math.round(h * maxKenar / w); w = maxKenar; }
+                else { w = Math.round(w * maxKenar / h); h = maxKenar; }
+              }
+              var canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              var dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+              var kl = (TAM.detay && TAM.detay.kilavuz) || [];
+              var adaylar = kl.map(function(x) { return x.IlacAdi; });
+              var res = await TAM.api('geminiRafFotoSay', [TAM.token, dataUrl, 'image/jpeg', { ilaclar: adaylar }]);
+              if (!res || !res.basarili) {
+                kutu.innerHTML = '<div class="status" style="color:#fca5a5;">' + esc((res && res.hata) || 'Analiz edilemedi') + '</div>';
+                return;
+              }
+              var bulunanlar = res.bulunanlar || [];
+              if (bulunanlar.length === 0) {
+                kutu.innerHTML = '<div class="status" style="color:#fde68a;">Fotoğrafta ilaç kutusu tespit edilemedi.</div>';
+                return;
+              }
+              TAM._aiBulunanlar = bulunanlar;
+              var html = '<div class="liste"><div class="status" style="margin-top:0;color:#38bdf8;font-weight:700;">🤖 Gemini Vision Tespitleri (' + bulunanlar.length + '):</div>';
+              for (var i = 0; i < bulunanlar.length; i++) {
+                var b = bulunanlar[i];
+                html += '<div class="liste-item" style="cursor:default;">' +
+                  '<div><strong>' + esc(b.ilacAdi || '-') + '</strong> <span class="badge badge-ok">' + Number(b.kutuSayisi || 0) + ' Kutu' + (b.acikAdet > 0 ? ' + ' + b.acikAdet + ' Açık' : '') + '</span>' +
+                  (b.not ? '<div style="font-size:0.74rem;color:#94a3b8;">' + esc(b.not) + '</div>' : '') + '</div>' +
+                  '<button type="button" class="btn btn-sm btn-primary" onclick="TAM.aiSonucSec(' + i + ')">Forma Aktar</button>' +
+                '</div>';
+              }
+              html += '</div>';
+              kutu.innerHTML = html;
+            } catch (err) {
+              kutu.innerHTML = '<div class="status" style="color:#fca5a5;">' + esc(err.message) + '</div>';
+            }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(dosya);
+      },
+
+      aiSonucSec: async function(idx) {
+        var b = (TAM._aiBulunanlar || [])[idx];
+        if (!b) return;
+        var norm = function(s) { return String(s || '').toLocaleLowerCase('tr').replace(/[^a-zçğıöşü0-9]/g, ''); };
+        var hedefNorm = norm(b.ilacAdi);
+        var kl = (TAM.detay && TAM.detay.kilavuz) || [];
+        var eslesen = null;
+        for (var i = 0; i < kl.length; i++) {
+          var kn = norm(kl[i].IlacAdi);
+          if (kn === hedefNorm || (hedefNorm && (kn.indexOf(hedefNorm) !== -1 || hedefNorm.indexOf(kn) !== -1))) {
+            eslesen = kl[i];
+            break;
+          }
+        }
+        if (eslesen) {
+          TAM.ilacSec(eslesen, eslesen.RafID);
+        } else {
+          document.getElementById('tamBarkodInput').value = b.ilacAdi || '';
+          await TAM.barkodAra();
+        }
+        document.getElementById('tamKayitTipi').value = 'SIRA';
+        document.getElementById('tamSiraNo').value = 1;
+        document.getElementById('tamKutuSayisi').value = Number(b.kutuSayisi || 1);
+        document.getElementById('tamAcikAdet').value = Number(b.acikAdet || 0);
+        TAM.tipDegisti();
+        document.getElementById('tamFormKart').scrollIntoView({ behavior: 'smooth' });
+      }
+    };
+
+    window.addEventListener('beforeunload', function() {
+      sesMikrofonDurdur();
+      durdur();
+      TAM.sesliDurdur();
+      TAM.kameraDurdur();
+    });
+    window.addEventListener('DOMContentLoaded', function() {
+      var modParam = '';
+      try {
+        modParam = new URLSearchParams(window.location.search).get('mod') || '';
+      } catch (ignore) {}
+      if (modParam === 'ses') {
+        modSec('ses', true);
+      } else if (modParam === 'kamera') {
+        modSec('kamera', true);
+      } else if (modParam === 'tam') {
+        modSec('tam', true);
+      } else if (window.opener && !window.opener.closed) {
+        modSec('kamera', true);
+      } else {
+        modSec('tam', true);
+      }
+    });
   </script>
 </body>
 </html>
