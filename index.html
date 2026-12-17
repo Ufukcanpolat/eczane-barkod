@@ -330,6 +330,20 @@
           <button type="button" class="btn btn-sm btn-primary" onclick="TAM.sesliSonraki()">⏭ Atla</button>
           <button type="button" class="btn btn-sm btn-danger" onclick="TAM.sesliDurdur()">⏹ Dur</button>
         </div>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:8px;">
+          <select id="tamSesSec" class="inp" style="flex:1; min-width:150px; padding:6px 8px; font-size:0.8rem;" onchange="TAM.sesAyarDegisti()">
+            <option value="">Otomatik Türkçe Ses</option>
+          </select>
+          <select id="tamSesHiz" class="inp" style="width:92px; padding:6px 8px; font-size:0.8rem;" onchange="TAM.sesAyarDegisti()">
+            <option value="0.9">0.9x</option>
+            <option value="1.0">1.0x</option>
+            <option value="1.05" selected>1.05x</option>
+            <option value="1.1">1.1x</option>
+            <option value="1.25">1.25x</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-outline" onclick="TAM.sesliTest()">🔊 Test</button>
+        </div>
+        <div id="tamSesUyari" class="status d-none" style="color:#fde68a; background:#78350f; border:1px solid #d97706; border-radius:8px; padding:8px 10px; font-size:0.8rem;"></div>
         <div id="tamSesDurum" class="status">Örnek: "beş sıra on kutu", "üç sıra iki kutu dört açık", "on beş açık", "atla", "önceki", "kamera".</div>
         <div id="tamSesCanli" class="ses-canli">🎤 Duyulan metin burada canlı görünür...</div>
       </div>
@@ -921,6 +935,9 @@
       _aktifUtterance: null,
       _sesTanima: null,
       _noSpeechSayac: 0,
+      _sesListesi: [],
+      _konusmaSayac: 0,
+      _seslerDinlendi: false,
       _tamScanner: null,
       _tamKameraAktif: false,
       _tamKameralar: [],
@@ -965,10 +982,14 @@
           TAM.token = (localStorage.getItem('eczane_token') || '').trim();
           if (!TAM.oturumId) TAM.oturumId = (localStorage.getItem('eczane_son_oturum') || '').trim();
           if (!TAM.dolapId) TAM.dolapId = (localStorage.getItem('eczane_son_dolap') || '').trim();
+          var hiz = (localStorage.getItem('eczane_ses_hiz') || '').trim();
+          var hizEl = document.getElementById('tamSesHiz');
+          if (hiz && hizEl) hizEl.value = hiz;
         } catch (ignore) {}
       },
 
       baslat: async function() {
+        TAM._sesleriYukle();
         TAM._hashOku();
         TAM._depodanYukle();
         if (TAM._yuklendi && TAM.token && TAM.apiUrl) {
@@ -1469,35 +1490,186 @@
       },
 
       // -------- SESLİ SAYIM --------
+      _akilliKucult: function(str) {
+        var trIWhitelist = { SIRA: 1, SIVI: 1, KATI: 1, SARI: 1, KISA: 1, KIRMIZI: 1, SIKI: 1, ISITMA: 1 };
+        return String(str || '').replace(/[A-ZÇĞİÖŞÜ]+/g, function(w) {
+          if (w.length === 1) return w === 'I' ? 'i' : w.toLocaleLowerCase('tr');
+          if (/[ÇĞİÖŞÜ]/.test(w) || trIWhitelist[w]) {
+            return w.toLocaleLowerCase('tr');
+          }
+          return w.toLowerCase();
+        });
+      },
+
+      _sesPuanla: function(ses) {
+        var dil = String(ses.lang || '').toLowerCase().replace('_', '-');
+        var ad = String(ses.name || '').toLowerCase();
+        var puan = 0;
+        if (ad.indexOf('natural') !== -1 || ad.indexOf('online') !== -1 || ad.indexOf('emel') !== -1 || ad.indexOf('ahmet') !== -1) puan += 100;
+        else if (ad.indexOf('google') !== -1) puan += 80;
+        else if (ad.indexOf('yelda') !== -1 || ad.indexOf('cem') !== -1) puan += 60;
+        else if (ad.indexOf('tolga') !== -1) puan += 40;
+        if (dil === 'tr-tr') puan += 10;
+        return puan;
+      },
+
+      _sesleriYukle: function() {
+        if (!('speechSynthesis' in window)) return [];
+        try {
+          if (!TAM._seslerDinlendi && typeof window.speechSynthesis.addEventListener === 'function') {
+            window.speechSynthesis.addEventListener('voiceschanged', function() {
+              TAM._sesleriYukle();
+            });
+            TAM._seslerDinlendi = true;
+          }
+          var liste = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          if (liste && liste.length > 0) TAM._sesListesi = liste;
+          TAM._sesListesiGuncelle();
+          return TAM._sesListesi;
+        } catch (ignore) {
+          return [];
+        }
+      },
+
+      _turkceSesleriGetir: function() {
+        var sesler = TAM._sesListesi && TAM._sesListesi.length > 0
+          ? TAM._sesListesi
+          : (('speechSynthesis' in window && window.speechSynthesis.getVoices) ? window.speechSynthesis.getVoices() : []);
+        var tr = [];
+        for (var i = 0; i < sesler.length; i++) {
+          var dil = String(sesler[i].lang || '').toLowerCase().replace('_', '-');
+          if (dil.indexOf('tr') === 0) tr.push(sesler[i]);
+        }
+        tr.sort(function(a, b) { return TAM._sesPuanla(b) - TAM._sesPuanla(a); });
+        return tr;
+      },
+
+      _sesListesiGuncelle: function() {
+        var sel = document.getElementById('tamSesSec');
+        var uyari = document.getElementById('tamSesUyari');
+        if (!sel || !uyari) return;
+        var tr = TAM._turkceSesleriGetir();
+        var kayitliAd = '';
+        try { kayitliAd = (localStorage.getItem('eczane_ses_adi') || '').trim(); } catch (ignore) {}
+
+        sel.innerHTML = '';
+        if (tr.length === 0) {
+          var yokOpt = document.createElement('option');
+          yokOpt.value = '';
+          yokOpt.textContent = 'Türkçe Ses Bulunamadı (Varsayılan)';
+          sel.appendChild(yokOpt);
+          if (TAM._sesListesi && TAM._sesListesi.length > 0) {
+            uyari.textContent = '⚠️ Bu tarayıcıda Türkçe ses paketi yok (İngilizce ses heceleyebilir). Microsoft Edge veya telefon tarayıcısı kullanın ya da Windows\'a Türkçe konuşma sesi ekleyin.';
+            uyari.classList.remove('d-none');
+          } else {
+            uyari.classList.add('d-none');
+          }
+          return;
+        }
+
+        uyari.classList.add('d-none');
+        var seciliBulundu = false;
+        for (var i = 0; i < tr.length; i++) {
+          var opt = document.createElement('option');
+          opt.value = tr[i].name;
+          opt.textContent = tr[i].name + ' (' + tr[i].lang + ')';
+          if (kayitliAd && tr[i].name === kayitliAd) seciliBulundu = true;
+          sel.appendChild(opt);
+        }
+        if (seciliBulundu) sel.value = kayitliAd;
+        else sel.selectedIndex = 0;
+      },
+
+      _enIyiTurkceSesSec: function() {
+        if (TAM._sesListesi.length === 0) TAM._sesleriYukle();
+        var tr = TAM._turkceSesleriGetir();
+        if (tr.length === 0) return null;
+        var sel = document.getElementById('tamSesSec');
+        var tercih = sel ? sel.value : '';
+        if (!tercih) {
+          try { tercih = (localStorage.getItem('eczane_ses_adi') || '').trim(); } catch (ignore) {}
+        }
+        if (tercih) {
+          for (var i = 0; i < tr.length; i++) {
+            if (tr[i].name === tercih) return tr[i];
+          }
+        }
+        return tr[0];
+      },
+
+      sesAyarDegisti: function() {
+        var sel = document.getElementById('tamSesSec');
+        var hiz = document.getElementById('tamSesHiz');
+        try {
+          if (sel && sel.value) localStorage.setItem('eczane_ses_adi', sel.value);
+          if (hiz && hiz.value) localStorage.setItem('eczane_ses_hiz', hiz.value);
+        } catch (ignore) {}
+      },
+
+      sesliTest: function() {
+        TAM._sesleriYukle();
+        var ornek = TAM._sesliMetinHazirla('A1-1', 'CLAROL 500MG I.V. FLK.');
+        document.getElementById('tamSesDurum').textContent = '🔊 Test okunuyor: "' + ornek + '"';
+        TAM._sesliKonus(ornek);
+      },
+
       _sesliMetinHazirla: function(konum, ilacAdi) {
+        var siraMap = {
+          '1': 'birinci', '2': 'ikinci', '3': 'üçüncü', '4': 'dördüncü', '5': 'beşinci',
+          '6': 'altıncı', '7': 'yedinci', '8': 'sekizinci', '9': 'dokuzuncu', '10': 'onuncu'
+        };
+        var gozSozu = function(no) { return (siraMap[no] || (no + '.')) + ' göz'; };
+
         var k = String(konum || '').replace(/\s*\(#\d+\)$/, '').trim().toLocaleLowerCase('tr');
         var konumMetin = '';
         var mGoz = k.match(/^([a-zçğıöşü]+)[-\s]*(\d+)[-\s]+(\d+)$/);
         var mRaf = k.match(/^([a-zçğıöşü]+)[-\s]*(\d+)$/);
-        if (mGoz) konumMetin = mGoz[1] + ' ' + mGoz[2] + ', ' + mGoz[3] + '. göz';
+        if (mGoz) konumMetin = mGoz[1] + ' ' + mGoz[2] + ', ' + gozSozu(mGoz[3]);
         else if (mRaf) konumMetin = mRaf[1] + ' ' + mRaf[2];
         else if (k) konumMetin = k.replace(/-/g, ' ');
 
         var kisaltmaMap = {
           mg: 'miligram', mcg: 'mikrogram', ml: 'mililitre', mmol: 'milimol',
-          iu: 'ünite', 'ıu': 'ünite', flk: 'flakon', amp: 'ampul',
-          tb: 'tablet', tab: 'tablet', tbl: 'tablet', kap: 'kapsül', kaps: 'kapsül',
-          sol: 'solüsyon', srp: 'şurup', 'şrp': 'şurup', enj: 'enjeksiyon',
-          iv: 'damar içi', 'ıv': 'damar içi', im: 'kas içi', 'ım': 'kas içi', gr: 'gram'
+          iu: 'ünite', 'ıu': 'ünite', cc: 'mililitre', kg: 'kilogram',
+          lt: 'litre', meq: 'miliekivalan', gr: 'gram',
+          flk: 'flakon', flak: 'flakon', amp: 'ampul',
+          tb: 'tablet', tab: 'tablet', tbl: 'tablet', ftb: 'film tablet',
+          kap: 'kapsül', kaps: 'kapsül', kps: 'kapsül',
+          sol: 'solüsyon', srp: 'şurup', 'şrp': 'şurup',
+          susp: 'süspansiyon', 'süsp': 'süspansiyon',
+          enj: 'enjeksiyon', inf: 'infüzyon', 'ınf': 'infüzyon',
+          krm: 'krem', pom: 'pomad', liy: 'liyofilize', 'lıy': 'liyofilize', liyof: 'liyofilize',
+          eff: 'efervesan', ped: 'pediatrik', kons: 'konsantre', drj: 'draje',
+          spr: 'sprey', gtt: 'damla', dml: 'damla', supp: 'fitil', ovl: 'ovül',
+          iv: 'damar içi', 'ıv': 'damar içi', im: 'kas içi', 'ım': 'kas içi', sc: 'cilt altı',
+          ec: 'enterik', xr: 'uzun salımlı', sr: 'uzun salımlı', mr: 'uzun salımlı', cr: 'uzun salımlı', er: 'uzun salımlı',
+          nacl: 'sodyum klorür', kcl: 'potasyum klorür', hcl: 'hidroklorür',
+          sf: 'serum fizyolojik', rl: 'ringer laktat'
         };
 
-        var ad = String(ilacAdi || '').toLocaleLowerCase('tr')
-          .replace(/%\s*(\d+)/g, ' yüzde $1 ')
+        var onHazir = String(ilacAdi || '')
+          .replace(/(^|[^a-zA-ZçğıöşüÇĞİÖŞÜ])[Iİıi]\.\s*[Vv]\.?(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9])/g, '$1 damar içi ')
+          .replace(/(^|[^a-zA-ZçğıöşüÇĞİÖŞÜ])[Iİıi]\.\s*[Mm]\.?(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9])/g, '$1 kas içi ')
+          .replace(/(^|[^a-zA-ZçğıöşüÇĞİÖŞÜ])[Ss]\.\s*[Cc]\.?(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9])/g, '$1 cilt altı ')
+          .replace(/(^|[^a-zA-ZçğıöşüÇĞİÖŞÜ])[Ff]\.\s*(?:[Tt][Bb]|[Tt][Aa][Bb])\.?(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9])/g, '$1 film tablet ')
+          .replace(/(^|[^a-zA-ZçğıöşüÇĞİÖŞÜ])[Ee]\.\s*[Cc]\.?(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9])/g, '$1 enterik ')
+          .replace(/(^|[^a-zA-ZçğıöşüÇĞİÖŞÜ])[SsXxMmCcEe]\.\s*[Rr]\.?(?=$|[^a-zA-ZçğıöşüÇĞİÖŞÜ0-9])/g, '$1 uzun salımlı ');
+
+        var ad = TAM._akilliKucult(onHazir)
+          .replace(/(\d)\.(\d)/g, '$1,$2')
+          .replace(/%\s*(\d+(?:,\d+)?)/g, ' yüzde $1 ')
+          .replace(/(\d)\s*(mg|mcg|ml|mmol|iu|ıu|cc|kg|lt|meq|gr|g)(?=$|[^a-zçğıöşü0-9])/g, '$1 $2 ')
           .replace(/\//g, ' bölü ')
-          .replace(/(\d)\s*g(?=$|[^a-zçğıöşü0-9])/g, '$1 gram')
-          .replace(/(^|[^a-zçğıöşü])(mg|mcg|ml|mmol|iu|ıu|flk|amp|tb|tab|tbl|kap|kaps|sol|srp|şrp|enj|iv|ıv|im|ım|gr)(?=$|[^a-zçğıöşü0-9])/g, function(_, onek, kod) {
+          .replace(/(\d)\s+g(?=$|[^a-zçğıöşü0-9])/g, '$1 gram')
+          .replace(/(^|[^a-zçğıöşü])(mg|mcg|ml|mmol|iu|ıu|cc|kg|lt|meq|gr|flk|flak|amp|tb|tab|tbl|ftb|kap|kaps|kps|sol|srp|şrp|susp|süsp|enj|inf|ınf|krm|pom|liy|lıy|liyof|eff|ped|kons|drj|spr|gtt|dml|supp|ovl|iv|ıv|im|ım|sc|ec|xr|sr|mr|cr|er|nacl|kcl|hcl|sf|rl)\.?(?=$|[^a-zçğıöşü0-9])/g, function(_, onek, kod) {
             return (onek || '') + ' ' + (kisaltmaMap[kod] || kod);
           })
-          .replace(/[-_()]+/g, ' ')
+          .replace(/[-–—_().;]+/g, ' ')
+          .replace(/(^|[^\d]),|,(?=[^\d]|$)/g, '$1 ')
           .replace(/\s+/g, ' ')
           .trim();
 
-        return (konumMetin ? konumMetin + ', ' : '') + ad + '. Sayım?';
+        return (konumMetin ? konumMetin + ', ' : '') + ad + '. sayım?';
       },
 
       _sesliKonus: function(metin, bittiginde) {
@@ -1506,37 +1678,55 @@
             if (bittiginde) bittiginde();
             return;
           }
-          window.speechSynthesis.cancel();
-          var temiz = String(metin || '').replace(/[A-ZÇĞİÖŞÜ]{2,}/g, function(w) {
-            return w.toLocaleLowerCase('tr');
-          });
-          var u = new SpeechSynthesisUtterance(temiz);
-          var sesler = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-          var trSes = null;
-          for (var i = 0; i < sesler.length; i++) {
-            var dil = String(sesler[i].lang || '').toLowerCase();
-            if (dil.indexOf('tr') === 0) {
-              if (String(sesler[i].name || '').toLowerCase().indexOf('google') !== -1) {
-                trSes = sesler[i];
-                break;
-              }
-              if (!trSes) trSes = sesler[i];
-            }
+          var synth = window.speechSynthesis;
+          TAM._konusmaSayac++;
+          var istekId = TAM._konusmaSayac;
+          var iptalEdildi = !!(synth.speaking || synth.pending);
+          if (iptalEdildi) {
+            try { synth.cancel(); } catch (ignore) {}
           }
-          if (trSes) u.voice = trSes;
-          u.lang = 'tr-TR';
-          u.rate = 1.0;
-          u.pitch = 1.0;
-          TAM._aktifUtterance = u;
-          u.onend = function() {
-            TAM._aktifUtterance = null;
-            if (bittiginde) bittiginde();
+          if (synth.paused) {
+            try { synth.resume(); } catch (ignore) {}
+          }
+
+          var temiz = TAM._akilliKucult(metin)
+            .replace(/[-–—_]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+          var konusBaslat = function() {
+            if (istekId !== TAM._konusmaSayac) return;
+            try {
+              var u = new SpeechSynthesisUtterance(temiz);
+              var trSes = TAM._enIyiTurkceSesSec();
+              if (trSes) {
+                u.voice = trSes;
+                u.lang = trSes.lang || 'tr-TR';
+              } else {
+                u.lang = 'tr-TR';
+              }
+              var hizEl = document.getElementById('tamSesHiz');
+              var hizVal = hizEl ? Number(hizEl.value) : 1.05;
+              u.rate = (hizVal > 0.5 && hizVal <= 2.0) ? hizVal : 1.05;
+              u.pitch = 1.0;
+              TAM._aktifUtterance = u;
+              u.onend = function() {
+                TAM._aktifUtterance = null;
+                if (istekId === TAM._konusmaSayac && bittiginde) bittiginde();
+              };
+              u.onerror = function() {
+                TAM._aktifUtterance = null;
+                if (istekId === TAM._konusmaSayac && bittiginde) bittiginde();
+              };
+              synth.speak(u);
+            } catch (err) {
+              TAM._aktifUtterance = null;
+              if (bittiginde) bittiginde();
+            }
           };
-          u.onerror = function() {
-            TAM._aktifUtterance = null;
-            if (bittiginde) bittiginde();
-          };
-          window.speechSynthesis.speak(u);
+
+          if (iptalEdildi) setTimeout(konusBaslat, 60);
+          else konusBaslat();
         } catch (ignore) {
           TAM._aktifUtterance = null;
           if (bittiginde) bittiginde();
@@ -1554,6 +1744,7 @@
         var kl = TAM.detay.kilavuz || [];
         if (kl.length === 0) { TAM.toast('Bu dolapta kılavuz ilaç yok.', 'info'); return; }
 
+        TAM._sesleriYukle();
         TAM._sesliAktif = true;
         TAM._sesliIndeks = -1;
         TAM._noSpeechSayac = 0;
@@ -1563,6 +1754,7 @@
       },
 
       sesliDurdur: function() {
+        TAM._konusmaSayac++;
         TAM._sesliAktif = false;
         TAM._aktifUtterance = null;
         try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (ignore) {}
